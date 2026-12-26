@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Book Bank</title>
+  <style>
+    body {
+      margin: 2rem auto;
+      max-width: 42rem;
+      font-family: Georgia, serif;
+      line-height: 1.45;
+      background: #141414;
+      color: #f2f2f2;
+    }
+    h1 { font-size: 1.8rem; margin-bottom: 0.25rem; }
+    .status { color: #bdbdbd; }
+    section {
+      border: 1px solid #3a3a3a;
+      padding: 0.75rem 1rem 1rem;
+      margin: 1rem 0;
+    }
+    fieldset { border: 0; margin: 0; padding: 0; }
+    fieldset:disabled { opacity: 0.55; }
+    legend { font-weight: bold; padding: 0; }
+    button { margin-top: 0.5rem; }
+    label { display: block; margin-top: 0.5rem; }
+    input { margin-left: 0.4rem; }
+    li { margin: 0.4rem 0; }
+    .snippet { color: #d7d7d7; }
+  </style>
+</head>
+<body>
+  <h1>Book Bank</h1>
+  <p class="status">Phase 2. Book Bank can take a text file or a PDF. Situation, Explain, and Translate stay off.</p>
+
+  <section id="book-bank">
+    <fieldset>
+      <legend>Book Bank</legend>
+      <p>Add a PDF copy of a book, a UTF-8 text file, or a public http(s) link. A scanned PDF is read with Document AI. Search returns passages from every indexed source.</p>
+      <form id="upload-form">
+        <label>Title <input id="book-title" name="title" type="text"></label>
+        <label>PDF or text <input id="book-file" name="file" type="file" accept=".txt,.pdf,text/plain,application/pdf" required></label>
+        <button type="submit">Upload</button>
+      </form>
+      <form id="link-form">
+        <label>Link <input id="book-url" name="url" type="url" placeholder="https://example.com/book.pdf" required></label>
+        <label>Link title <input id="link-title" name="title" type="text"></label>
+        <button type="submit">Index link</button>
+      </form>
+      <p id="book-message"></p>
+      <ul id="book-list"></ul>
+      <form id="search-form">
+        <label>Search <input id="book-query" name="query" type="text"></label>
+        <button type="submit">Search</button>
+      </form>
+      <ul id="search-results"></ul>
+    </fieldset>
+  </section>
+
+  <section id="situation">
+    <fieldset disabled>
+      <legend>Situation</legend>
+      <p>Dictate circumstances, confusion, or doubts.</p>
+      <button type="button">Record</button>
+    </fieldset>
+  </section>
+
+  <section id="explain">
+    <fieldset disabled>
+      <legend>Explain</legend>
+      <p>Cite a passage or upload a page for an explanation.</p>
+      <button type="button">Explain</button>
+    </fieldset>
+  </section>
+
+  <section id="translate">
+    <fieldset disabled>
+      <legend>Translate</legend>
+      <p>Cite a passage or upload a page and choose a language.</p>
+      <button type="button">Translate</button>
+    </fieldset>
+  </section>
+  <script>
+    const message = document.querySelector("#book-message");
+    const list = document.querySelector("#book-list");
+    const results = document.querySelector("#search-results");
+
+    function showError(payload) {
+      const text = payload && payload.error && payload.error.message
+        ? payload.error.message
+        : "The request failed.";
+      message.textContent = text;
+    }
+
+    async function refreshBooks() {
+      const response = await fetch("/api/bookbank/books");
+      const payload = await response.json();
+      if (!response.ok) {
+        showError(payload);
+        return;
+      }
+      list.replaceChildren();
+      for (const book of payload.books) {
+        const item = document.createElement("li");
+        const where = book.source_url ? " — " + book.source_url : "";
+        item.textContent = book.title + " — " + book.chunk_count + " chunks — " + book.source_kind + where + " ";
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Delete";
+        button.addEventListener("click", async () => {
+          const deleted = await fetch("/api/bookbank/books/" + book.id, { method: "DELETE" });
+          const body = await deleted.json();
+          if (!deleted.ok) {
+            showError(body);
+            return;
+          }
+          message.textContent = "Deleted " + book.title + ".";
+          refreshBooks();
+        });
+        item.append(button);
+        list.append(item);
+      }
+    }
+
+    document.querySelector("#upload-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const file = document.querySelector("#book-file").files[0];
+      if (!file) {
+        message.textContent = "Choose a file.";
+        return;
+      }
+      const body = new FormData();
+      body.append("file", file);
+      const title = document.querySelector("#book-title").value.trim();
+      if (title) {
+        body.append("title", title);
+      }
+      const response = await fetch("/api/bookbank/books", { method: "POST", body });
+      const payload = await response.json();
+      if (!response.ok) {
+        showError(payload);
+        return;
+      }
+      message.textContent = "Indexed " + payload.title + " (" + payload.chunk_count + " chunks, " + payload.source_kind + ").";
+      document.querySelector("#upload-form").reset();
+      refreshBooks();
+    });
+
+    document.querySelector("#link-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const url = document.querySelector("#book-url").value.trim();
+      const title = document.querySelector("#link-title").value.trim();
+      const response = await fetch("/api/bookbank/links", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, title })
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        showError(payload);
+        return;
+      }
+      message.textContent = "Indexed " + payload.title + " (" + payload.chunk_count + " chunks, " + payload.source_kind + ").";
+      document.querySelector("#link-form").reset();
+      refreshBooks();
+    });
+
+    document.querySelector("#search-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const query = document.querySelector("#book-query").value.trim();
+      const response = await fetch("/api/bookbank/retrieve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query })
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        showError(payload);
+        return;
+      }
+      message.textContent = "";
+      results.replaceChildren();
+      if (payload.spans.length === 0) {
+        const item = document.createElement("li");
+        item.textContent = "No passage scored at or above the cutoff.";
+        results.append(item);
+        return;
+      }
+      for (const span of payload.spans) {
+        const item = document.createElement("li");
+        const heading = document.createElement("div");
+        const from = span.source_url ? " — " + span.source_url : "";
+        heading.textContent = span.title + ", page " + span.page + ", " + span.source_kind + from + ", score " + span.score.toFixed(3);
+        const snippet = document.createElement("div");
+        snippet.className = "snippet";
+        snippet.textContent = span.text;
+        item.append(heading, snippet);
+        results.append(item);
+      }
+    });
+
+    refreshBooks();
+  </script>
+</body>
+</html>
