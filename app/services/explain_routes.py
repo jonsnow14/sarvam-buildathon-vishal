@@ -1,0 +1,91 @@
+"""व्याख्या (vyākhyā) HTTP routes: the explanation and the example action.
+
+POST /api/flows/explain takes JSON {"text": ..., "language": ...} for a pasted
+passage, or multipart form data with one page file (and an optional language).
+It has no example field. POST /api/flows/explain/{id}/example is the separate
+action that creates a real-life example for a stored explanation.
+
+Both routes check the access secret only when one is configured, the same
+rule as the other /api routes.
+"""
+
+from __future__ import annotations
+
+import json
+
+from fastapi import FastAPI, Request
+from starlette.concurrency import run_in_threadpool
+
+from app.bookbank.errors import BookBankError
+from app.bookbank.routes import _require_access
+from app.services.example import ExampleFlow
+from app.services.explain import ExplainFlow
+from app.services.image_text import MAX_IMAGE_BYTES
+from app.services.language import clean_language
+from app.settings import Settings
+
+_MAX_JSON_BYTES = 200_000
+_MAX_MULTIPART_BYTES = MAX_IMAGE_BYTES + 100_000
+
+
+def _text_field(value) -> str:
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise BookBankError("invalid_request", "The request body is not valid.", 422)
+    return value
+
+
+async def _read_explain_input(request: Request) -> tuple[str, bytes | None, str]:
+    content_type = request.headers.get("content-type", "").lower()
+    if content_type.startswith("multipart/form-data"):
+        length = request.headers.get("content-length", "")
+        if length.isdigit() and int(length) > _MAX_MULTIPART_BYTES:
+            raise BookBankError("file_too_large", "The page file is larger than 20 MB.", 400)
+        try:
+            form = await request.form()
+        except Exception as exc:
+            raise BookBankError("invalid_request", "The request body is not valid.", 422) from exc
+        try:
+            text = _text_field(form.get("text"))
+            language = _text_field(form.get("language"))
+            upload = form.get("file")
+            data = None
+            if upload is not None and hasattr(upload, "read"):
+                data = await upload.read()
+                if not data and not (getattr(upload, "filename", "") or ""):
+                    data = None  # an empty file field means no file was chosen
+            elif upload is not None and str(upload).strip():
+                raise BookBankError("invalid_request", "Send the page as a file.", 422)
+            return text, data, language
+        finally:
+            await form.close()
+    if content_type.startswith("application/json") or not content_type:
+        raw = await request.body()
+        if len(raw) > _MAX_JSON_BYTES:
+            raise BookBankError("passage_too_long", "The passage is too long.", 400)
+        try:
+            body = json.loads(raw or b"{}")
+        except ValueError as exc:
+            raise BookBankError("invalid_request", "The request body is not valid.", 422) from exc
+        if not isinstance(body, dict):
+            raise BookBankError("invalid_request", "The request body is not valid.", 422)
+        return _text_field(body.get("text")), None, _text_field(body.get("language"))
+    raise BookBankError(
+        "unsupported_media_type",
+        "Send JSON with a pasted passage, or multipart form data with one page file.",
+        415,
+    )
+
+
+def register_explain(app: FastAPI, settings: Settings, explain_flow: ExplainFlow, example_flow: ExampleFlow) -> None:
+    @app.post("/api/flows/explain")
+    async def explain(request: Request) -> dict:
+        _require_access(request, settings)
+        text, data, language = await _read_explain_input(request)
+        return await run_in_threadpool(explain_flow.explain, text, data, clean_language(language))
+
+    @app.post("/api/flows/explain/{explanation_id}/example")
+    def example(explanation_id: str, request: Request) -> dict:
+        _require_access(request, settings)
+        return example_flow.example(explanation_id)

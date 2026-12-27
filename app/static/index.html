@@ -37,7 +37,16 @@
 </head>
 <body>
   <h1>विद्यामित्र (vidyāmitra)</h1>
-  <p class="status">Phase 3. The book index can take a text file, a PDF, or a public link. परिस्थिति answers a dictated situation from the indexed books. व्याख्या and अनुवाद stay off.</p>
+  <p class="status">Phase 4. The book index can take a text file, a PDF, or a public link. परिस्थिति answers a dictated situation from the indexed books. व्याख्या explains a passage you paste or a photo of one page, and adds a real-life example only if you ask. अनुवाद stays off.</p>
+
+  <section id="access-panel" hidden>
+    <form id="access-form">
+      <label for="access-secret">Access secret</label>
+      <input id="access-secret" type="password" autocomplete="current-password" required>
+      <button type="submit">Unlock</button>
+      <p id="access-message" role="status"></p>
+    </form>
+  </section>
 
   <section id="book-bank">
     <fieldset>
@@ -85,10 +94,27 @@
   </section>
 
   <section id="explain">
-    <fieldset disabled>
+    <fieldset>
       <legend>व्याख्या (vyākhyā)</legend>
-      <p>Cite a passage or upload a page for an explanation.</p>
-      <button type="button">व्याख्या</button>
+      <p>Paste a citation or passage, or upload a photo of one page (JPEG, PNG, TIFF, or a one-page PDF). The explanation uses only that text. It does not search the book index, and it leaves out real-life examples. After the explanation appears, you can ask for a real-life example.</p>
+      <label for="explain-text">Passage</label>
+      <textarea id="explain-text" rows="5" placeholder="Paste the passage to explain."></textarea>
+      <label>Or upload one page <input id="explain-file" type="file" accept=".jpg,.jpeg,.png,.tif,.tiff,.pdf,image/jpeg,image/png,image/tiff,application/pdf"></label>
+      <button type="button" id="explain-send">व्याख्या</button>
+      <p id="explain-message"></p>
+      <div id="explain-result" hidden>
+        <div id="explain-passage-block" hidden>
+          <h3>Text read from the page</h3>
+          <blockquote id="explain-passage" class="answer"></blockquote>
+        </div>
+        <h3>Explanation</h3>
+        <div id="explain-output" class="answer"></div>
+        <button type="button" id="example-send" hidden>Create a real-life example</button>
+        <div id="example-block" hidden>
+          <h3>Real-life example</h3>
+          <div id="example-output" class="answer"></div>
+        </div>
+      </div>
     </fieldset>
   </section>
 
@@ -100,6 +126,24 @@
     </fieldset>
   </section>
   <script>
+    let accessSecret = "";
+    const browserFetch = window.fetch.bind(window);
+
+    async function apiFetch(input, options = {}) {
+      if (typeof input === "string" && input.startsWith("/api/")) {
+        const headers = new Headers(options.headers || {});
+        if (accessSecret) {
+          headers.set("X-Access-Secret", accessSecret);
+        }
+        const response = await browserFetch(input, { ...options, headers });
+        if (response.status === 401) {
+          document.querySelector("#access-panel").hidden = false;
+        }
+        return response;
+      }
+      return browserFetch(input, options);
+    }
+
     const message = document.querySelector("#book-message");
     const list = document.querySelector("#book-list");
     const results = document.querySelector("#search-results");
@@ -112,7 +156,7 @@
     }
 
     async function refreshBooks() {
-      const response = await fetch("/api/bookbank/books");
+      const response = await apiFetch("/api/bookbank/books");
       const payload = await response.json();
       if (!response.ok) {
         showError(payload);
@@ -127,7 +171,7 @@
         button.type = "button";
         button.textContent = "Delete";
         button.addEventListener("click", async () => {
-          const deleted = await fetch("/api/bookbank/books/" + book.id, { method: "DELETE" });
+          const deleted = await apiFetch("/api/bookbank/books/" + book.id, { method: "DELETE" });
           const body = await deleted.json();
           if (!deleted.ok) {
             showError(body);
@@ -154,7 +198,7 @@
       if (title) {
         body.append("title", title);
       }
-      const response = await fetch("/api/bookbank/books", { method: "POST", body });
+      const response = await apiFetch("/api/bookbank/books", { method: "POST", body });
       const payload = await response.json();
       if (!response.ok) {
         showError(payload);
@@ -169,7 +213,7 @@
       event.preventDefault();
       const url = document.querySelector("#book-url").value.trim();
       const title = document.querySelector("#link-title").value.trim();
-      const response = await fetch("/api/bookbank/links", {
+      const response = await apiFetch("/api/bookbank/links", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ url, title })
@@ -187,7 +231,7 @@
     document.querySelector("#search-form").addEventListener("submit", async (event) => {
       event.preventDefault();
       const query = document.querySelector("#book-query").value.trim();
-      const response = await fetch("/api/bookbank/retrieve", {
+      const response = await apiFetch("/api/bookbank/retrieve", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ query })
@@ -279,7 +323,7 @@
       situationMessage.textContent = "Transcribing…";
       const body = new FormData();
       body.append("file", blob, filename);
-      const response = await fetch("/api/dictate", { method: "POST", body });
+      const response = await apiFetch("/api/dictate", { method: "POST", body });
       const payload = await response.json();
       if (!response.ok) {
         situationError(payload);
@@ -360,7 +404,7 @@
         return;
       }
       situationMessage.textContent = "Looking through the books…";
-      const response = await fetch("/api/flows/situation", {
+      const response = await apiFetch("/api/flows/situation", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text, language: speakerLanguage })
@@ -409,7 +453,128 @@
       }
     });
 
-    refreshBooks();
+    const explainText = document.querySelector("#explain-text");
+    const explainFile = document.querySelector("#explain-file");
+    const explainMessage = document.querySelector("#explain-message");
+    const explainResult = document.querySelector("#explain-result");
+    const exampleSend = document.querySelector("#example-send");
+    const exampleBlock = document.querySelector("#example-block");
+    let explanationId = "";
+
+    function explainError(payload) {
+      explainMessage.textContent = payload && payload.error && payload.error.message
+        ? payload.error.message
+        : "The request failed.";
+    }
+
+    function resetExplanation() {
+      explanationId = "";
+      explainResult.hidden = true;
+      exampleSend.hidden = true;
+      exampleSend.disabled = false;
+      exampleBlock.hidden = true;
+      document.querySelector("#example-output").textContent = "";
+    }
+
+    explainText.addEventListener("input", () => {
+      if (explainText.value.trim()) explainFile.value = "";
+    });
+    explainFile.addEventListener("change", () => {
+      if (explainFile.files[0]) explainText.value = "";
+    });
+
+    document.querySelector("#explain-send").addEventListener("click", async () => {
+      const text = explainText.value.trim();
+      const file = explainFile.files[0];
+      if (!text && !file) {
+        explainMessage.textContent = "Paste a passage or choose a photo of one page.";
+        return;
+      }
+      resetExplanation();
+      explainMessage.textContent = file ? "Reading the page and explaining…" : "Explaining…";
+      let response;
+      if (file) {
+        const body = new FormData();
+        body.append("file", file);
+        response = await apiFetch("/api/flows/explain", { method: "POST", body });
+      } else {
+        response = await apiFetch("/api/flows/explain", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text })
+        });
+      }
+      const payload = await response.json();
+      if (!response.ok) {
+        explainError(payload);
+        return;
+      }
+      explanationId = payload.explanation_id;
+      explainResult.hidden = false;
+      const passageBlock = document.querySelector("#explain-passage-block");
+      passageBlock.hidden = payload.source !== "image";
+      document.querySelector("#explain-passage").textContent = payload.source === "image" ? payload.passage : "";
+      document.querySelector("#explain-output").textContent = payload.explanation;
+      exampleSend.hidden = false;
+      explainMessage.textContent = "";
+    });
+
+    exampleSend.addEventListener("click", async () => {
+      if (!explanationId) return;
+      exampleSend.disabled = true;
+      explainMessage.textContent = "Creating a real-life example…";
+      const response = await apiFetch("/api/flows/explain/" + encodeURIComponent(explanationId) + "/example", { method: "POST" });
+      const payload = await response.json();
+      if (!response.ok) {
+        explainError(payload);
+        exampleSend.disabled = false;
+        return;
+      }
+      document.querySelector("#example-output").textContent = payload.example;
+      exampleBlock.hidden = false;
+      exampleSend.hidden = true;
+      explainMessage.textContent = "";
+    });
+
+    const accessPanel = document.querySelector("#access-panel");
+    const accessInput = document.querySelector("#access-secret");
+    const accessMessage = document.querySelector("#access-message");
+    document.querySelector("#access-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      accessSecret = accessInput.value.trim();
+      try {
+        const response = await browserFetch("/api/bookbank/books", {
+          headers: { "X-Access-Secret": accessSecret }
+        });
+        if (!response.ok) {
+          accessSecret = "";
+          accessMessage.textContent = response.status === 401
+            ? "The access secret is not correct."
+            : "Could not check the access secret. Try again.";
+          return;
+        }
+        accessInput.value = "";
+        accessMessage.textContent = "";
+        accessPanel.hidden = true;
+        await refreshBooks();
+      } catch (_) {
+        accessSecret = "";
+        accessMessage.textContent = "Could not check the access secret. Try again.";
+      }
+    });
+
+    browserFetch("/access-config")
+      .then((response) => response.json())
+      .then((config) => {
+        if (config.required) {
+          accessPanel.hidden = false;
+        } else {
+          refreshBooks();
+        }
+      })
+      .catch(() => {
+        message.textContent = "Could not connect to the app. Reload the page to try again.";
+      });
   </script>
 </body>
 </html>

@@ -39,11 +39,15 @@ def test_health_and_disabled_regions(tmp_path):
     page = client.get("/")
     assert page.status_code == 200
     body = page.text
-    assert body.count("<fieldset disabled>") == 2
+    assert body.count("<fieldset disabled>") == 1
     book_bank = body.split('id="book-bank"', 1)[1].split("</section>", 1)[0]
     assert "<fieldset disabled>" not in book_bank
     situation = body.split('id="situation"', 1)[1].split("</section>", 1)[0]
     assert "<fieldset disabled>" not in situation
+    explain = body.split('id="explain"', 1)[1].split("</section>", 1)[0]
+    assert "<fieldset disabled>" not in explain
+    translate = body.split('id="translate"', 1)[1].split("</section>", 1)[0]
+    assert "<fieldset disabled>" in translate
     assert "<title>विद्यामित्र (vidyāmitra)</title>" in body
     for region in ("विद्यामित्र", "परिस्थिति (paristhiti)", "व्याख्या (vyākhyā)", "अनुवाद (anuvāda)"):
         assert region in body

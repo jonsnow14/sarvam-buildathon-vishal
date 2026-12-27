@@ -12,6 +12,7 @@ The short architecture and the short roadmap are on this page: [README.md](READM
 - [How to clone](#how-to-clone)
 - [Details about architecture](#details-about-architecture)
 - [Sarvam models](#sarvam-models)
+- [Deployment](#deployment)
 - [Roadmap](#roadmap)
 
 ## Project description
@@ -29,9 +30,11 @@ One Python process serves one page with four regions: विद्यामि�
 
 परिस्थिति is the only flow that searches the book index. व्याख्या and अनुवाद do not.
 
-Phases 1 to 3 are on `dev`. The page can upload, list, delete, and search books. परिस्थिति (paristhiti) records or accepts a short clip, shows an editable transcript, and answers from the indexed books with verified quotes, or labels the answer as model knowledge. व्याख्या and अनुवाद stay disabled until their phases.
+Phases 1 to 4 are on `dev`. The page can upload, list, delete, and search books. परिस्थिति (paristhiti) records or accepts a short clip, shows an editable transcript, and answers from the indexed books with verified quotes, or labels the answer as model knowledge. व्याख्या (vyākhyā) explains a pasted passage or a photo of one page, and creates a real-life example only when asked. अनुवाद stays disabled until phase 5.
 
 In परिस्थिति, press **Record** and speak for up to 28 seconds, or upload a short audio clip. The transcript appears in a box you can edit. Press **Find a book for this**. The answer shows a grounding label, **From the book index** or **Model knowledge**, and each verified quote with its book title and page.
+
+In व्याख्या, paste a passage or choose a photo of one page (JPEG, PNG, TIFF, or a one-page PDF) and press **व्याख्या**. A photo is read with Document AI, and the text read from it is shown above the explanation. The explanation uses only that text and leaves out real-life examples. The **Create a real-life example** button appears only after an explanation is shown, and the example appears only after you press it.
 
 ## How to clone
 
@@ -58,23 +61,29 @@ The app is one process, `python -m app`. The server holds the Sarvam key. The br
 
 Indexing runs when a book is added. A text file is page 1. A PDF with a text layer is read locally, with no page cap. A scan goes to Document AI (`sarvam-vision-v1`), capped at 20 pages. A public `http` or `https` link is fetched the same way: a PDF link uses the PDF path, and a web page is stored as text with its URL. Text is split into passages of about 1000 characters. Each passage keeps the book title, page, and character span. `embeddinggemma-2` embeds those passages, and the vectors are stored in `data/bookbank.sqlite` and `data/vectors.npy`.
 
-A search embeds the query, keeps the top 5 passages with cosine score at or above 0.45, and returns title, page, source, and score. That route does not call `sarvam-105b`. परिस्थिति sends the edited transcript through the same retrieval. When spans remain, one `sarvam-105b` call answers from them and quotes are cite-checked: a quote that fails is left out of the citations, and a quotation in the answer that fails loses its quote marks. Verified quotations found in the answer are cited with title and page. When no span remains, one `sarvam-105b` call answers from model knowledge with no citations, and quotations in that answer lose their quote marks. Explanation and translation are the later phases.
+A search embeds the query, keeps the top 5 passages with cosine score at or above 0.45, and returns title, page, source, and score. That route does not call `sarvam-105b`. परिस्थिति sends the edited transcript through the same retrieval. When spans remain, one `sarvam-105b` call answers from them and quotes are cite-checked: a quote that fails is left out of the citations, and a quotation in the answer that fails loses its quote marks. Verified quotations found in the answer are cited with title and page. When no span remains, one `sarvam-105b` call answers from model knowledge with no citations, and quotations in that answer lose their quote marks. व्याख्या takes a pasted passage, or one page read by Document AI (`sarvam-vision-v1`), and makes one `sarvam-105b` call that explains it without a real-life example. The explanation is kept in memory under an id. **Create a real-life example** sends that id, and a second `sarvam-105b` call writes the example from the stored passage and explanation. व्याख्या does not search the book index. Translation is the later phase.
 
 Phase 3 routes: `POST /api/dictate` takes an audio clip and returns the transcript and detected language. `POST /api/flows/situation` takes `text` and an optional `language` and returns `answer`, `grounding` (`book_bank` or `model_knowledge`), `citations`, and `retrieved`.
+
+Phase 4 routes: `POST /api/flows/explain` takes JSON `text` for a pasted passage, or multipart form data with one page `file`, plus an optional `language`. It returns `explanation_id`, `passage`, `explanation`, `source` (`pasted` or `image`), and `model`, and no example. `POST /api/flows/explain/{id}/example` returns `example` for that stored explanation, or 404 when the id is unknown.
 
 Full design, modules, and routes: [docs/architecture.md](docs/architecture.md).
 
 ## Sarvam models
 
-Each function uses one named Sarvam model. The key stays on the server. Four of these calls run today. Translation is pinned in the design and is not wired to a route yet.
+Each function uses one named Sarvam model. The key stays on the server. All of these calls except translation run today. Translation is pinned in the design and is not wired to a route yet.
 
 | Model | Function | State |
 | --- | --- | --- |
 | `embeddinggemma-2` | Turns each indexed passage into a vector when a book or link is added, and turns a search query into a vector. Retrieval is cosine similarity on those vectors. This model does not write the answer. | Implemented |
-| `sarvam-vision-v1` | Document AI reads a scanned or image-only PDF into text before that book is indexed. Printed pages, JSON blocks, at most 20 pages. A PDF that already has a text layer is read locally and does not call this model. | Implemented for the book index. Planned for a page photo in व्याख्या and अनुवाद. |
-| `sarvam-105b` | Writes the परिस्थिति answer from retrieved passages, or from its own knowledge when nothing in the index is close enough. व्याख्या is one call on a passage the user supplies. A real-life example is a second call, and only after the user asks. परिस्थिति calls it through `POST /v2/chat/completions` with reasoning effort `none`. व्याख्या will call it later. The conversations model is not used. | Implemented for परिस्थिति |
+| `sarvam-vision-v1` | Document AI reads a scanned or image-only PDF into text before that book is indexed. Printed pages, JSON blocks, at most 20 pages. A PDF that already has a text layer is read locally and does not call this model. | Implemented for the book index and for a page photo in व्याख्या. Planned for a page photo in अनुवाद. |
+| `sarvam-105b` | Writes the परिस्थिति answer from retrieved passages, or from its own knowledge when nothing in the index is close enough. व्याख्या is one call on a passage the user supplies. A real-life example is a second call, and only after the user asks. परिस्थिति calls it through `POST /v2/chat/completions` with reasoning effort `none`. व्याख्या uses the same call with reasoning effort `none`. The conversations model is not used. | Implemented for परिस्थिति and व्याख्या |
 | `dictate-v1-2026-11-05` | Transcribes the परिस्थिति recording through `POST /v2/dictate`. Clips stay within 30 seconds. The user can edit the transcript before it is searched. | Implemented |
 | `sarvam-translate:v1` | अनुवाद of the passage the user supplies, in the language they pick. Formal mode. व्याख्या and अनुवाद do not search the book index, and अनुवाद does not call `sarvam-105b`. | Planned |
+
+## Deployment
+
+The public app runs on Render Free and requires the shared access secret. It restores the existing book index from an encrypted snapshot. See [docs/deployment.md](docs/deployment.md).
 
 ## Roadmap
 
@@ -85,7 +94,7 @@ Five phases, one day each, on `dev`. The product is due on a public HTTPS URL on
 | 1 Foundation | 26 December 2026 | App shell, health check, model pins | Done |
 | 2 RAG index | 27 December 2026 | Ingest text, PDFs, and public links; chunk, embed, retrieve | Done |
 | 3 परिस्थिति (paristhiti) | 28 December 2026 | Dictate, retrieve, answer with `sarvam-105b`, cite-check | Done |
-| 4 व्याख्या (vyākhyā) | 29 December 2026 | व्याख्या of a supplied passage; example only if asked | Not started |
-| 5 अनुवाद (anuvāda) and go-live | 30 December 2026 | `sarvam-translate:v1` and one public HTTPS URL | Not started |
+| 4 व्याख्या (vyākhyā) | 29 December 2026 | व्याख्या of a supplied passage; example only if asked | Done |
+| 5 अनुवाद (anuvāda) and go-live | 30 December 2026 | `sarvam-translate:v1` and one public HTTPS URL | Public deployment done; translation not started |
 
 Day-by-day scope and exit checks: [docs/roadmap.md](docs/roadmap.md).

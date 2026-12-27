@@ -1,8 +1,9 @@
 """HTTP shell.
 
 Phase 1 serves health and the page. Phase 2 adds the book-index routes.
-Phase 3 adds dictation and the परिस्थिति answer. व्याख्या and अनुवाद stay
-disabled on the page.
+Phase 3 adds dictation and the परिस्थिति answer. Phase 4 adds व्याख्या:
+an explanation of a supplied passage or page, and a separate example action.
+अनुवाद stays disabled on the page.
 """
 
 from pathlib import Path
@@ -16,6 +17,10 @@ from app.bookbank.ocr import SarvamOcr
 from app.bookbank.routes import register_bookbank, register_errors
 from app.sarvam_client import build_client
 from app.services.dictate import SarvamDictator
+from app.services.example import ExampleFlow
+from app.services.explain import ExplainFlow, ExplanationStore
+from app.services.explain_routes import register_explain
+from app.services.image_text import PageReader
 from app.services.routes import register_situation
 from app.services.situation import SarvamGenerator, SituationFlow
 from app.settings import Settings, get_settings
@@ -30,6 +35,7 @@ def create_app(
     fetcher=None,
     dictator=None,
     generator=None,
+    page_reader=None,
 ) -> FastAPI:
     resolved = settings if settings is not None else get_settings()
     app = FastAPI(title="विद्यामित्र (vidyāmitra)")
@@ -41,9 +47,18 @@ def create_app(
         ocr if ocr is not None else SarvamOcr(app.state.sarvam),
         fetcher,
     )
+    chat = generator if generator is not None else SarvamGenerator(app.state.sarvam, resolved.chat_model)
+    app.state.explanations = ExplanationStore()
+    app.state.explain = ExplainFlow(
+        chat,
+        app.state.explanations,
+        page_reader if page_reader is not None else PageReader(app.state.sarvam),
+        resolved.chat_model,
+    )
+    app.state.example = ExampleFlow(chat, app.state.explanations, resolved.chat_model)
     app.state.situation = SituationFlow(
         app.state.bookbank,
-        generator if generator is not None else SarvamGenerator(app.state.sarvam, resolved.chat_model),
+        chat,
     )
     register_errors(app)
     register_bookbank(app, app.state.bookbank, resolved)
@@ -53,6 +68,11 @@ def create_app(
         dictator if dictator is not None else SarvamDictator(app.state.sarvam),
         app.state.situation,
     )
+    register_explain(app, resolved, app.state.explain, app.state.example)
+
+    @app.get("/access-config")
+    def access_config() -> dict[str, bool]:
+        return {"required": bool(resolved.access_secret)}
 
     @app.get("/health")
     def health() -> dict[str, str]:
