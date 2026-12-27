@@ -5,39 +5,377 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>विद्यामित्र (vidyāmitra)</title>
   <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { background: #fff; color-scheme: light; }
     body {
-      margin: 2rem auto;
-      max-width: 42rem;
-      font-family: Georgia, serif;
-      line-height: 1.45;
-      background: #141414;
-      color: #f2f2f2;
+      margin: 0;
+      min-height: 100vh;
+      font-family: Georgia, "Noto Serif Devanagari", "Noto Serif", serif;
+      line-height: 1.55;
+      color: #000;
+      background-color: #fff;
+      background-image:
+        linear-gradient(to right, #e6e6e6 1px, transparent 1px),
+        linear-gradient(to bottom, #e6e6e6 1px, transparent 1px),
+        linear-gradient(to right, #f3f3f3 1px, transparent 1px),
+        linear-gradient(to bottom, #f3f3f3 1px, transparent 1px);
+      background-size: 40px 40px, 40px 40px, 10px 10px, 10px 10px;
+      background-attachment: fixed;
     }
-    h1 { font-size: 1.8rem; margin-bottom: 0.25rem; }
-    .status { color: #bdbdbd; }
+    a { color: inherit; }
+    .shell {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px;
+    }
+    #home {
+      order: 1;
+      flex: 1;
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .hub {
+      width: 100%;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr) minmax(0, 1fr);
+      grid-template-areas:
+        ". top ."
+        "left center right"
+        ". bottom .";
+      column-gap: clamp(20px, 4vw, 52px);
+      row-gap: clamp(56px, 11vh, 110px);
+      align-items: center;
+      justify-items: center;
+    }
+    .hub-item { position: relative; width: 100%; max-width: 210px; }
+    .top { grid-area: top; }
+    .left { grid-area: left; }
+    .right { grid-area: right; }
+    .bottom { grid-area: bottom; }
+    .center { grid-area: center; max-width: 520px; }
+    .hub-link {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 92px;
+      padding: 12px 14px;
+      border: 1px solid #000;
+      background: #fff;
+      color: #000;
+      text-align: center;
+      text-decoration: none;
+      font-size: 1.35rem;
+      line-height: 1.35;
+      transition: background-color .12s, color .12s;
+    }
+    .hub-link small {
+      font-family: Arial, "Noto Sans Devanagari", sans-serif;
+      font-size: .75rem;
+      line-height: 1.4;
+      margin-top: 3px;
+      color: #444;
+    }
+    .center h1 { margin: 0; font-size: clamp(1.65rem, 3.3vw, 2.65rem); font-weight: 400; line-height: 1.3; }
+    .hub-link.center-link {
+      position: relative;
+      min-height: 160px;
+      padding: 24px;
+      background: var(--button-color);
+      color: #fff;
+      border-color: #000;
+    }
+    .center-link .how {
+      position: absolute;
+      top: calc(100% + 22px);
+      left: 0;
+      right: 0;
+      color: #000;
+      background: #fff;
+      width: max-content;
+      margin: 0 auto;
+      padding: 0 8px;
+      font-family: Arial, sans-serif;
+      font-size: .85rem;
+      line-height: 1.5;
+    }
+    .popup {
+      display: none;
+      position: absolute;
+      z-index: 20;
+      width: 260px;
+      padding: 12px 14px;
+      background: var(--button-color);
+      color: #fff;
+      border: 1px solid #000;
+      box-shadow: 4px 4px 0 #fff, 5px 5px 0 #000;
+      font-family: Arial, "Noto Sans Devanagari", sans-serif;
+      font-size: .88rem;
+      line-height: 1.5;
+      text-align: left;
+      font-weight: 400;
+    }
+    .popup strong { display: block; margin-bottom: 3px; font-size: .9rem; }
+    .top .popup, .bottom .popup {
+      left: calc(100% + 16px);
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    .left .popup {
+      left: 0;
+      top: calc(100% + 14px);
+    }
+    .right .popup {
+      right: 0;
+      top: calc(100% + 14px);
+    }
+    .center .popup {
+      left: 50%;
+      bottom: calc(100% + 14px);
+      transform: translateX(-50%);
+      width: min(340px, 100%);
+      text-align: center;
+    }
+    /* Bridge the gap so the pointer can move onto a description. */
+    .popup::before { content: ""; position: absolute; inset: -16px; z-index: -1; }
+    .hub-item:focus-within { z-index: 10; }
+    .hub-item:has(.hub-link:focus-visible) .popup { display: block; }
+
+      .hub-item:hover { z-index: 11; }
+      .hub-item:hover .popup { display: block; }
+      .hub-link:hover { background: var(--button-color); color: #fff; }
+      .hub-link:hover small { color: #fff; }
+      .hub-link.center-link:hover { background: #222; color: #fff; }
+      .center-link:hover .how { text-decoration: underline; }
+
+    .hub-item.dismissed .popup { display: none !important; }
+    :focus-visible { outline: 3px solid #000; outline-offset: 4px; }
+    .center-link:focus-visible { outline-offset: 5px; }
+
+    #inner-nav {
+      order: 0;
+      width: 100%;
+      max-width: 820px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 8px 0 20px;
+    }
+    #inner-nav a {
+      display: inline-block;
+      background: #fff;
+      border: 1px solid #000;
+      padding: 8px 14px;
+      text-decoration: none;
+      font-size: .95rem;
+    }
+    #inner-nav a:hover { background: var(--button-color); color: #fff; }
     section {
-      border: 1px solid #3a3a3a;
-      padding: 0.75rem 1rem 1rem;
-      margin: 1rem 0;
+      border: 1px solid #000;
+      padding: 1.5rem;
+      margin: 0 0 1.25rem;
+      background: #fff;
+      width: 100%;
+      max-width: 820px;
+      overflow-wrap: anywhere;
     }
-    fieldset { border: 0; margin: 0; padding: 0; }
-    fieldset:disabled { opacity: 0.55; }
-    legend { font-weight: bold; padding: 0; }
-    button { margin-top: 0.5rem; }
-    label { display: block; margin-top: 0.5rem; }
-    input { margin-left: 0.4rem; }
-    li { margin: 0.4rem 0; }
-    .snippet { color: #d7d7d7; }
-    textarea { width: 100%; box-sizing: border-box; margin-top: 0.3rem; background: #1e1e1e; color: #f2f2f2; border: 1px solid #3a3a3a; font: inherit; }
-    .label { display: inline-block; margin-top: 0.6rem; padding: 0.1rem 0.5rem; border: 1px solid #6a6a6a; border-radius: 0.3rem; }
-    .label.model { border-color: #b08a3a; }
-    blockquote { margin: 0.5rem 0; padding-left: 0.75rem; border-left: 3px solid #6a6a6a; }
-    .answer { white-space: pre-wrap; margin-top: 0.5rem; }
+    .feature, #about { order: 3; }
+    #access-panel { order: 2; padding: 1rem 1.25rem; }
+    #access-panel form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    #access-panel label { margin: 0; font-weight: bold; }
+    #access-panel input { flex: 1 1 180px; width: auto; }
+    #access-panel button { margin: 0; }
+    #access-message { flex-basis: 100%; margin: 0; }
+    #access-message:empty, #connection-message:empty { display: none; }
+    #connection-message { order: 2; background: #fff; padding: 0 12px; }
+    fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+    fieldset:disabled { opacity: .65; }
+    legend { font-size: 2rem; line-height: 1.35; padding: 0 0 .5rem; width: 100%; }
+    button {
+      margin-top: .75rem;
+      padding: .55rem 1rem;
+      border: 1px solid #000;
+      border-radius: 0;
+      background: var(--button-color);
+      color: #fff;
+      font: inherit;
+      font-size: .95rem;
+      line-height: 1.4;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #fff; color: #000; }
+    button:disabled { cursor: not-allowed; opacity: .5; }
+    label { display: block; margin-top: 1rem; }
+    input, textarea {
+      margin: .3rem 0 0;
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      padding: .6rem .7rem;
+      background: #fff;
+      color: #000;
+      border: 1px solid #555;
+      border-radius: 0;
+      font: inherit;
+    }
+    textarea { resize: vertical; }
+    #access-panel input { margin: 0; }
+    input[type="file"] { padding: .45rem; font-size: .9rem; }
+    input::file-selector-button {
+      border: 1px solid #000;
+      background: #f3f3f3;
+      color: #000;
+      padding: .3rem .6rem;
+      margin-right: .6rem;
+      font: inherit;
+      cursor: pointer;
+    }
+    .feature form + form, #search-form { border-top: 1px solid #ddd; margin-top: 1.5rem; padding-top: .5rem; }
+    li { margin: .6rem 0; }
+    #book-list li { padding: .6rem 0; border-bottom: 1px solid #ddd; }
+    #book-list button { margin: .3rem 0 0 .4rem; padding: .2rem .6rem; background: #fff; color: #000; }
+    #book-list button:hover { background: var(--button-color); color: #fff; }
+    #search-results li { padding: .75rem; border: 1px solid #ddd; list-style: none; }
+    #search-results { padding: 0; }
+    .snippet { color: #333; margin-top: .3rem; }
+    .label { display: inline-block; margin-top: .6rem; padding: .1rem .5rem; border: 1px solid #000; }
+    .label.model { border-style: dashed; }
+    blockquote { margin: .75rem 0; padding-left: .9rem; border-left: 3px solid #000; }
+    .answer { white-space: pre-wrap; margin-top: .5rem; }
+    #record-status { display: inline-block; margin-left: .4rem; }
+    #about h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 400; line-height: 1.25; margin: 0 0 1rem; }
+    #about h2 { font-size: 1.5rem; font-weight: 400; margin: 2rem 0 .75rem; padding-top: 1rem; border-top: 1px solid #000; }
+    #about h3 { font-size: 1.15rem; margin: 1.4rem 0 .4rem; }
+    #about p, #about li { line-height: 1.7; }
+    #about .lead { font-size: 1.2rem; }
+    #about ol, #about ul { padding-left: 1.4rem; }
+    .about-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 1.5rem; }
+    .about-links a { border: 1px solid #000; padding: .5rem .8rem; text-decoration: none; }
+    .about-links a:hover { background: var(--button-color); color: #fff; }
+    .mobile-description { display: none; }
+
+    @media (max-width: 760px) {
+      .shell { padding: 16px; }
+      .hub {
+        max-width: 480px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-areas:
+          "top top"
+          "center center"
+          "left right"
+          "bottom bottom";
+        gap: 16px;
+      }
+      .hub-item, .center { max-width: none; }
+      .hub-link { min-height: 76px; font-size: 1.2rem; padding: 10px; }
+      .hub-link.center-link { min-height: 140px; padding: 24px 12px 8px; margin-bottom: 30px; }
+      .center h1 { font-size: clamp(1.5rem, 7vw, 2.2rem); }
+      .center-link .how { top: calc(100% + 6px); }
+      .top .popup, .bottom .popup, .left .popup, .right .popup, .center .popup {
+        left: 0; right: auto; top: calc(100% + 8px); bottom: auto;
+        transform: none; width: 100%; text-align: left;
+      }
+      .left .popup { width: calc(200% + 16px); }
+      .right .popup { left: auto; right: 0; width: calc(200% + 16px); }
+      .bottom .popup { top: auto; bottom: calc(100% + 8px); }
+      .center .popup { top: calc(100% + 36px); }
+      .mobile-description {
+        display: block;
+        margin-top: 5px;
+        font-family: Arial, "Noto Sans Devanagari", sans-serif;
+        font-size: .76rem;
+        line-height: 1.4;
+      }
+      section { padding: 1rem; }
+      legend { font-size: 1.6rem; }
+      #inner-nav { margin-top: 0; }
+      #inner-nav a { padding: 7px 10px; font-size: .85rem; }
+      #access-panel label { flex-basis: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; }
+    }
+    :root { --button-color: #1e3a5f; }
+    .hub-link, .hub-link.center-link,
+    .hub-link:hover, .hub-link.center-link:hover,
+    button, button:hover:not(:disabled),
+    #book-list button, #book-list button:hover,
+    #inner-nav a, #inner-nav a:hover,
+    .about-links a, .about-links a:hover,
+    input::file-selector-button {
+      background: var(--button-color);
+      border-color: var(--button-color);
+      color: #fff;
+    }
+    .hub-link small, .hub-link:hover small { color: #e6eef7; }
+    .hub-link:hover, button:hover:not(:disabled),
+    #book-list button:hover, #inner-nav a:hover,
+    .about-links a:hover, input::file-selector-button:hover {
+      outline: 2px solid var(--button-color);
+      outline-offset: 3px;
+    }
+    .popup {
+      background: var(--button-color);
+      border-color: var(--button-color);
+      box-shadow: 4px 4px 0 #fff, 5px 5px 0 var(--button-color);
+    }
+    :focus-visible { outline: 3px solid var(--button-color); outline-offset: 4px; }
   </style>
 </head>
 <body>
-  <h1>विद्यामित्र (vidyāmitra)</h1>
-  <p class="status">Phase 4. The book index can take a text file, a PDF, or a public link. परिस्थिति answers a dictated situation from the indexed books. व्याख्या explains a passage you paste or a photo of one page, and adds a real-life example only if you ask. अनुवाद stays off.</p>
+
+  <div class="shell">
+  <nav id="inner-nav" aria-label="Page navigation" hidden>
+    <a href="#/" id="back-home">← Back to home</a>
+    <a href="#/about">विद्यामित्र — How it works</a>
+  </nav>
+
+  <main id="home" hidden>
+    <div class="hub">
+      <div class="hub-item top">
+        <a class="hub-link" href="#/books" aria-describedby="tip-books">
+          <span lang="hi">विद्यामित्र</span><small>Book index</small>
+          <span class="mobile-description">Add, manage, and search your books.</span>
+        </a>
+        <div class="popup" id="tip-books" role="tooltip"><strong>विद्यामित्र — Book index</strong>Add a PDF, a text file, or a public link. View or delete indexed books and search for passages.</div>
+      </div>
+      <div class="hub-item left">
+        <a class="hub-link" href="#/situation" aria-describedby="tip-situation">
+          <span lang="hi">परिस्थिति</span><small>paristhiti · Situation</small>
+          <span class="mobile-description">Connect an everyday situation to a book.</span>
+        </a>
+        <div class="popup" id="tip-situation" role="tooltip"><strong>परिस्थिति — Situation</strong>Speak, upload audio, or type about a day-to-day situation. Get an answer with quotes from your indexed books.</div>
+      </div>
+      <div class="hub-item center">
+        <h1><a class="hub-link center-link" href="#/about" aria-describedby="tip-about">
+          <span>विद्यामित्र (vidyāmitra)</span><span class="how">How it works</span>
+        </a></h1>
+        <div class="popup" id="tip-about" role="tooltip"><strong>How it works</strong>Read about विद्यामित्र's vision, objectives, and the way each reading feature works.</div>
+      </div>
+      <div class="hub-item right">
+        <a class="hub-link" href="#/translate" aria-describedby="tip-translate">
+          <span lang="hi">अनुवाद</span><small>anuvāda · Not yet available</small>
+          <span class="mobile-description">Translation is planned for a later phase.</span>
+        </a>
+        <div class="popup" id="tip-translate" role="tooltip"><strong>अनुवाद — Translation</strong>Not yet available. This planned feature will translate a passage you supply into the language you choose.</div>
+      </div>
+      <div class="hub-item bottom">
+        <a class="hub-link" href="#/explain" aria-describedby="tip-explain">
+          <span lang="hi">व्याख्या</span><small>vyākhyā · Explain</small>
+          <span class="mobile-description">Understand a passage or a page photo.</span>
+        </a>
+        <div class="popup" id="tip-explain" role="tooltip"><strong>व्याख्या — Explain</strong>Paste a passage or upload a photo of one page to get an explanation. Ask for a real-life example afterward if you want one.</div>
+      </div>
+    </div>
+  </main>
 
   <section id="access-panel" hidden>
     <form id="access-form">
@@ -48,7 +386,7 @@
     </form>
   </section>
 
-  <section id="book-bank">
+  <section id="book-bank" class="feature" hidden>
     <fieldset>
       <legend>विद्यामित्र</legend>
       <p>Add a PDF copy of a book, a UTF-8 text file, or a public http(s) link. A scanned PDF is read with Document AI. Search returns passages from every indexed source.</p>
@@ -72,7 +410,7 @@
     </fieldset>
   </section>
 
-  <section id="situation">
+  <section id="situation" class="feature" hidden>
     <fieldset>
       <legend>परिस्थिति (paristhiti)</legend>
       <p>Dictate a day-to-day situation, confusion, or doubt, up to 28 seconds. Check the transcript and edit it before sending. The answer relates your situation to an indexed book and quotes it, so you can read further. If no book is close enough, the answer comes from model knowledge and says so.</p>
@@ -93,7 +431,7 @@
     </fieldset>
   </section>
 
-  <section id="explain">
+  <section id="explain" class="feature" hidden>
     <fieldset>
       <legend>व्याख्या (vyākhyā)</legend>
       <p>Paste a citation or passage, or upload a photo of one page (JPEG, PNG, TIFF, or a one-page PDF). The explanation uses only that text. It does not search the book index, and it leaves out real-life examples. After the explanation appears, you can ask for a real-life example.</p>
@@ -118,13 +456,64 @@
     </fieldset>
   </section>
 
-  <section id="translate">
+  <section id="translate" class="feature" hidden>
     <fieldset disabled>
       <legend>अनुवाद (anuvāda)</legend>
-      <p>Cite a passage or upload a page and choose a language.</p>
+      <p><strong>Not yet available.</strong> Translation is planned for phase 5. You will be able to cite a passage or upload a page and choose a language.</p>
       <button type="button">अनुवाद</button>
     </fieldset>
   </section>
+
+  <section id="about" class="about" hidden>
+    <h1>How विद्यामित्र works</h1>
+    <h2>Vision and objective</h2>
+    <p class="lead">विद्यामित्र (vidyāmitra) is a Sarvam-powered app that helps build reading habits. It connects a day-to-day problem to a passage from a book and quotes that book, giving the reader a reason to go on and read further.</p>
+    <p>The objective is to make reading a natural next step from everyday questions, confusion, and doubts. The app helps you find a relevant passage, understand a passage you already have, and, when translation becomes available, read a passage in another language.</p>
+    <ul>
+      <li><strong>Lead readers back to books.</strong> Verified quotations include the book title and page so you can find the passage and continue reading.</li>
+      <li><strong>Make the source of an answer clear.</strong> An answer from the book index is distinguished from one based on the model's own knowledge.</li>
+      <li><strong>Let the reader control the input.</strong> You can review and edit a dictated transcript before sending it, and a real-life example is added to an explanation only when you ask for one.</li>
+      <li><strong>Support reading across languages.</strong> Situation answers use the speaker's language. Translation of a supplied passage into a chosen language is planned and is not yet available.</li>
+    </ul>
+
+    <h2>How it works</h2>
+    <h3>1. Build the book index — विद्यामित्र</h3>
+    <p>The book index is a retrieval-augmented generation (RAG) pipeline. It supplies passages to परिस्थिति.</p>
+    <ol>
+      <li><strong>Add a source.</strong> Upload a UTF-8 text file or a PDF, or provide a public http(s) link to a PDF or web page.</li>
+      <li><strong>Extract the text.</strong> Text and PDFs with a text layer are read directly. Scanned or image-only PDFs are read with Sarvam Document AI (<code>sarvam-vision-v1</code>), with a default limit of 20 pages for this scanning step.</li>
+      <li><strong>Split and store.</strong> The text is divided into overlapping passages. Each passage keeps its book title and page. <code>embeddinggemma-2</code> converts the passages into numerical representations so the app can search by similarity.</li>
+      <li><strong>Manage and search.</strong> You can list indexed books, delete a book, and search across all indexed sources. Deleting a book removes its passages from the index.</li>
+    </ol>
+
+    <h3>2. Find a book for a situation — परिस्थिति (paristhiti)</h3>
+    <ol>
+      <li>Record up to 28 seconds, upload a short audio clip, or type your situation. Sarvam Dictate transcribes audio, and you can edit the transcript before sending it.</li>
+      <li>The app compares your situation with every indexed source and retrieves up to five passages, keeping only those that meet the similarity cutoff (0.45 by default).</li>
+      <li>If matching passages exist, <code>sarvam-105b</code> answers using them. The app checks quotations against the retrieved passages and shows verified quotes with the book title and page.</li>
+      <li>If no passage is close enough, <code>sarvam-105b</code> answers from its own knowledge in the speaker's language. That answer is labeled as model knowledge and has no book citations.</li>
+    </ol>
+
+    <h3>3. Understand a passage — व्याख्या (vyākhyā)</h3>
+    <p>Paste a passage or upload one page as a JPEG, PNG, TIFF, or one-page PDF. Sarvam Document AI reads an uploaded page and shows the extracted text. <code>sarvam-105b</code> explains only the text you supplied. After the explanation appears, you can press <strong>Create a real-life example</strong> to request an example in a separate step.</p>
+
+    <h3>4. Read a passage in another language — अनुवाद (anuvāda)</h3>
+    <p><strong>Not yet available.</strong> Translation is planned for phase 5. You will be able to paste a passage or upload one page and choose a language. <code>sarvam-translate:v1</code> will translate it and show the source text beside the translation.</p>
+    <p>व्याख्या and अनुवाद use only the passage you supply. They do not search the book index. Translating whole documents is outside the scope of this app.</p>
+
+    <h2>Access and storage</h2>
+    <p>The server holds the Sarvam API key; the browser does not receive it. When an access secret is configured, including on the public deployment, enter it to unlock the app's features. The secret stays in the page's memory, so moving between these pages keeps you unlocked, while reloading the page requires entering it again.</p>
+    <p>Locally, indexed books are stored on disk until you delete them. The public app restores its initial book index from an encrypted snapshot. Books added or deleted on the public app do not persist after the service restarts. Explanations are kept temporarily in memory so that you can request an example.</p>
+
+    <nav class="about-links" aria-label="Open a feature">
+      <a href="#/books">विद्यामित्र — Book index</a>
+      <a href="#/situation">परिस्थिति</a>
+      <a href="#/explain">व्याख्या</a>
+      <a href="#/translate">अनुवाद — Not yet available</a>
+    </nav>
+  </section>
+  <p id="connection-message" role="status"></p>
+  </div>
   <script>
     let accessSecret = "";
     const browserFetch = window.fetch.bind(window);
@@ -574,7 +963,71 @@
       })
       .catch(() => {
         message.textContent = "Could not connect to the app. Reload the page to try again.";
+        document.querySelector("#connection-message").textContent = message.textContent;
       });
+  </script>
+
+  <script>
+    const views = {
+      "#/": "home",
+      "#/books": "book-bank",
+      "#/situation": "situation",
+      "#/explain": "explain",
+      "#/translate": "translate",
+      "#/about": "about"
+    };
+    const viewTitles = {
+      "home": "",
+      "book-bank": "विद्यामित्र — Book index",
+      "situation": "परिस्थिति (paristhiti)",
+      "explain": "व्याख्या (vyākhyā)",
+      "translate": "अनुवाद (anuvāda)",
+      "about": "How it works"
+    };
+    let currentView = null;
+    let lastHomeLink = null;
+
+    function renderView() {
+      const hash = window.location.hash;
+      const target = Object.prototype.hasOwnProperty.call(views, hash) ? views[hash] : "home";
+      const previous = currentView;
+      for (const id of Object.values(views)) {
+        document.getElementById(id).hidden = id !== target;
+      }
+      document.getElementById("inner-nav").hidden = target === "home";
+      document.title = (viewTitles[target] ? viewTitles[target] + " — " : "") + "विद्यामित्र (vidyāmitra)";
+      currentView = target;
+      if (previous !== null && previous !== target) {
+        window.scrollTo(0, 0);
+        if (target === "home" && lastHomeLink) {
+          lastHomeLink.focus({ preventScroll: true });
+        } else if (target !== "home") {
+          document.getElementById("back-home").focus({ preventScroll: true });
+        } else {
+          document.querySelector(".center-link").focus({ preventScroll: true });
+        }
+      }
+    }
+
+    document.querySelectorAll(".hub-item").forEach((item) => {
+      const link = item.querySelector(".hub-link");
+      link.addEventListener("click", () => { lastHomeLink = link; });
+      item.addEventListener("mouseleave", () => item.classList.remove("dismissed"));
+      item.addEventListener("mouseenter", () => item.classList.remove("dismissed"));
+      item.addEventListener("focusout", () => item.classList.remove("dismissed"));
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        document.querySelectorAll(".hub-item").forEach((item) => item.classList.add("dismissed"));
+      }
+    });
+    document.addEventListener("focusin", (event) => {
+      const item = event.target.closest(".hub-item");
+      if (item) item.classList.remove("dismissed");
+    });
+    window.addEventListener("hashchange", renderView);
+    window.addEventListener("popstate", renderView);
+    renderView();
   </script>
 </body>
 </html>

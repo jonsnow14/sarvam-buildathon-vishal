@@ -19,7 +19,7 @@ The short architecture and the short roadmap are on this page: [README.md](READM
 
 विद्यामित्र (vidyāmitra) helps build reading habits. A person brings a day-to-day problem. परिस्थिति (paristhiti) looks through the indexed books, quotes the passage that speaks to that problem, and leaves the reader with a reason to read on. व्याख्या (vyākhyā) explains a passage the user supplies. अनुवाद (anuvāda) renders that passage in another language. Those two flows do not search the book index.
 
-One Python process serves one page with four regions: विद्यामित्र, परिस्थिति (paristhiti), व्याख्या (vyākhyā), and अनुवाद (anuvāda).
+One Python process serves the app. The home page places विद्यामित्र in the center, surrounded by four buttons: विद्यामित्र (book index), परिस्थिति (paristhiti), व्याख्या (vyākhyā), and अनुवाद (anuvāda). Hovering over or focusing a button shows its description. Each button opens a separate view with a link back to home, and the center opens the app's vision, objectives, and explanation of how it works.
 
 | Flow | What the user provides | What answers |
 | --- | --- | --- |
