@@ -2,7 +2,7 @@
 
 विद्यामित्र (vidyāmitra) is a Sarvam-powered app that helps build reading habits. It relates a day-to-day problem to a solution drawn from a book, and it quotes that book in the answer. The quotation is there so the reader goes on and reads further.
 
-It has three reading flows. Its book index feeds परिस्थिति (paristhiti). व्याख्या (vyākhyā) and अनुवाद (anuvāda) use the passage the user just supplied. Work on this repo is on the `dev` branch. The live URL is planned for 30 December 2026.
+It has three reading flows. Its book index feeds परिस्थिति (paristhiti). व्याख्या (vyākhyā) and अनुवाद (anuvāda) use the passage the user just supplied. Development work is ongoing on the [`dev` branch](https://github.com/jonsnow14/sarvam-buildathon-vishal/tree/dev). The live URL is planned for 30 December 2026.
 
 The short architecture and the short roadmap are on this page: [README.md](README.md). The full architecture is [docs/architecture.md](docs/architecture.md). The full schedule is [docs/roadmap.md](docs/roadmap.md).
 
