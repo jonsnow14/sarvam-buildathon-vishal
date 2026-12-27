@@ -1,2 +1,13 @@
 .env
 .venv/
+__pycache__/
+.pytest_cache/
+data/
+book-bank-rag-data/
+
+# Local notes. phase1.md is docs/phase-1.md. pjase2.md is docs/phase-2.md.
+AGENTS.md
+agents.md
+docs/sources.md
+docs/phase-1.md
+docs/phase-2.md

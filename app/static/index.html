@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>विद्यामित्र (vidyāmitra)</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { background: #fff; color-scheme: light; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: Georgia, "Noto Serif Devanagari", "Noto Serif", serif;
+      line-height: 1.55;
+      color: #000;
+      background-color: #fff;
+      background-image:
+        linear-gradient(to right, #e6e6e6 1px, transparent 1px),
+        linear-gradient(to bottom, #e6e6e6 1px, transparent 1px),
+        linear-gradient(to right, #f3f3f3 1px, transparent 1px),
+        linear-gradient(to bottom, #f3f3f3 1px, transparent 1px);
+      background-size: 40px 40px, 40px 40px, 10px 10px, 10px 10px;
+      background-attachment: fixed;
+    }
+    a { color: inherit; }
+    .shell {
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px;
+    }
+    #home {
+      order: 1;
+      flex: 1;
+      width: 100%;
+      max-width: 1120px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .hub {
+      width: 100%;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2.5fr) minmax(0, 1fr);
+      grid-template-areas:
+        ". top ."
+        "left center right"
+        ". bottom .";
+      column-gap: clamp(20px, 4vw, 52px);
+      row-gap: clamp(56px, 11vh, 110px);
+      align-items: center;
+      justify-items: center;
+    }
+    .hub-item { position: relative; width: 100%; max-width: 210px; }
+    .top { grid-area: top; }
+    .left { grid-area: left; }
+    .right { grid-area: right; }
+    .bottom { grid-area: bottom; }
+    .center { grid-area: center; max-width: 520px; }
+    .hub-link {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 92px;
+      padding: 12px 14px;
+      border: 1px solid #000;
+      background: #fff;
+      color: #000;
+      text-align: center;
+      text-decoration: none;
+      font-size: 1.35rem;
+      line-height: 1.35;
+      transition: background-color .12s, color .12s;
+    }
+    .hub-link small {
+      font-family: Arial, "Noto Sans Devanagari", sans-serif;
+      font-size: .75rem;
+      line-height: 1.4;
+      margin-top: 3px;
+      color: #444;
+    }
+    .center h1 { margin: 0; font-size: clamp(1.65rem, 3.3vw, 2.65rem); font-weight: 400; line-height: 1.3; }
+    .hub-link.center-link {
+      position: relative;
+      min-height: 160px;
+      padding: 24px;
+      background: var(--button-color);
+      color: #fff;
+      border-color: #000;
+    }
+    .center-link .how {
+      position: absolute;
+      top: calc(100% + 22px);
+      left: 0;
+      right: 0;
+      color: #000;
+      background: #fff;
+      width: max-content;
+      margin: 0 auto;
+      padding: 0 8px;
+      font-family: Arial, sans-serif;
+      font-size: .85rem;
+      line-height: 1.5;
+    }
+    .popup {
+      display: none;
+      position: absolute;
+      z-index: 20;
+      width: 260px;
+      padding: 12px 14px;
+      background: var(--button-color);
+      color: #fff;
+      border: 1px solid #000;
+      box-shadow: 4px 4px 0 #fff, 5px 5px 0 #000;
+      font-family: Arial, "Noto Sans Devanagari", sans-serif;
+      font-size: .88rem;
+      line-height: 1.5;
+      text-align: left;
+      font-weight: 400;
+    }
+    .popup strong { display: block; margin-bottom: 3px; font-size: .9rem; }
+    .top .popup, .bottom .popup {
+      left: calc(100% + 16px);
+      top: 50%;
+      transform: translateY(-50%);
+    }
+    .left .popup {
+      left: 0;
+      top: calc(100% + 14px);
+    }
+    .right .popup {
+      right: 0;
+      top: calc(100% + 14px);
+    }
+    .center .popup {
+      left: 50%;
+      bottom: calc(100% + 14px);
+      transform: translateX(-50%);
+      width: min(340px, 100%);
+      text-align: center;
+    }
+    /* Bridge the gap so the pointer can move onto a description. */
+    .popup::before { content: ""; position: absolute; inset: -16px; z-index: -1; }
+    .hub-item:focus-within { z-index: 10; }
+    .hub-item:has(.hub-link:focus-visible) .popup { display: block; }
+
+      .hub-item:hover { z-index: 11; }
+      .hub-item:hover .popup { display: block; }
+      .hub-link:hover { background: var(--button-color); color: #fff; }
+      .hub-link:hover small { color: #fff; }
+      .hub-link.center-link:hover { background: #222; color: #fff; }
+      .center-link:hover .how { text-decoration: underline; }
+
+    .hub-item.dismissed .popup { display: none !important; }
+    :focus-visible { outline: 3px solid #000; outline-offset: 4px; }
+    .center-link:focus-visible { outline-offset: 5px; }
+
+    #inner-nav {
+      order: 0;
+      width: 100%;
+      max-width: 820px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin: 8px 0 20px;
+    }
+    #inner-nav a {
+      display: inline-block;
+      background: #fff;
+      border: 1px solid #000;
+      padding: 8px 14px;
+      text-decoration: none;
+      font-size: .95rem;
+    }
+    #inner-nav a:hover { background: var(--button-color); color: #fff; }
+    section {
+      border: 1px solid #000;
+      padding: 1.5rem;
+      margin: 0 0 1.25rem;
+      background: #fff;
+      width: 100%;
+      max-width: 820px;
+      overflow-wrap: anywhere;
+    }
+    .feature, #about { order: 3; }
+    #access-panel { order: 2; padding: 1rem 1.25rem; }
+    #access-panel form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    #access-panel label { margin: 0; font-weight: bold; }
+    #access-panel input { flex: 1 1 180px; width: auto; }
+    #access-panel button { margin: 0; }
+    #access-message { flex-basis: 100%; margin: 0; }
+    #access-message:empty, #connection-message:empty { display: none; }
+    #connection-message { order: 2; background: #fff; padding: 0 12px; }
+    fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+    fieldset:disabled { opacity: .65; }
+    legend { font-size: 2rem; line-height: 1.35; padding: 0 0 .5rem; width: 100%; }
+    button {
+      margin-top: .75rem;
+      padding: .55rem 1rem;
+      border: 1px solid #000;
+      border-radius: 0;
+      background: var(--button-color);
+      color: #fff;
+      font: inherit;
+      font-size: .95rem;
+      line-height: 1.4;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { background: #fff; color: #000; }
+    button:disabled { cursor: not-allowed; opacity: .5; }
+    label { display: block; margin-top: 1rem; }
+    input, textarea {
+      margin: .3rem 0 0;
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      padding: .6rem .7rem;
+      background: #fff;
+      color: #000;
+      border: 1px solid #555;
+      border-radius: 0;
+      font: inherit;
+    }
+    textarea { resize: vertical; }
+    #access-panel input { margin: 0; }
+    input[type="file"] { padding: .45rem; font-size: .9rem; }
+    input::file-selector-button {
+      border: 1px solid #000;
+      background: #f3f3f3;
+      color: #000;
+      padding: .3rem .6rem;
+      margin-right: .6rem;
+      font: inherit;
+      cursor: pointer;
+    }
+    .feature form + form, #search-form { border-top: 1px solid #ddd; margin-top: 1.5rem; padding-top: .5rem; }
+    li { margin: .6rem 0; }
+    #book-list li { padding: .6rem 0; border-bottom: 1px solid #ddd; }
+    #book-list button { margin: .3rem 0 0 .4rem; padding: .2rem .6rem; background: #fff; color: #000; }
+    #book-list button:hover { background: var(--button-color); color: #fff; }
+    #search-results li { padding: .75rem; border: 1px solid #ddd; list-style: none; }
+    #search-results { padding: 0; }
+    .snippet { color: #333; margin-top: .3rem; }
+    .label { display: inline-block; margin-top: .6rem; padding: .1rem .5rem; border: 1px solid #000; }
+    .label.model { border-style: dashed; }
+    blockquote { margin: .75rem 0; padding-left: .9rem; border-left: 3px solid #000; }
+    .answer { white-space: pre-wrap; margin-top: .5rem; }
+    #record-status { display: inline-block; margin-left: .4rem; }
+    #about h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); font-weight: 400; line-height: 1.25; margin: 0 0 1rem; }
+    #about h2 { font-size: 1.5rem; font-weight: 400; margin: 2rem 0 .75rem; padding-top: 1rem; border-top: 1px solid #000; }
+    #about h3 { font-size: 1.15rem; margin: 1.4rem 0 .4rem; }
+    #about p, #about li { line-height: 1.7; }
+    #about .lead { font-size: 1.2rem; }
+    #about ol, #about ul { padding-left: 1.4rem; }
+    .about-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 1.5rem; }
+    .about-links a { border: 1px solid #000; padding: .5rem .8rem; text-decoration: none; }
+    .about-links a:hover { background: var(--button-color); color: #fff; }
+    .mobile-description { display: none; }
+
+    @media (max-width: 760px) {
+      .shell { padding: 16px; }
+      .hub {
+        max-width: 480px;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-areas:
+          "top top"
+          "center center"
+          "left right"
+          "bottom bottom";
+        gap: 16px;
+      }
+      .hub-item, .center { max-width: none; }
+      .hub-link { min-height: 76px; font-size: 1.2rem; padding: 10px; }
+      .hub-link.center-link { min-height: 140px; padding: 24px 12px 8px; margin-bottom: 30px; }
+      .center h1 { font-size: clamp(1.5rem, 7vw, 2.2rem); }
+      .center-link .how { top: calc(100% + 6px); }
+      .top .popup, .bottom .popup, .left .popup, .right .popup, .center .popup {
+        left: 0; right: auto; top: calc(100% + 8px); bottom: auto;
+        transform: none; width: 100%; text-align: left;
+      }
+      .left .popup { width: calc(200% + 16px); }
+      .right .popup { left: auto; right: 0; width: calc(200% + 16px); }
+      .bottom .popup { top: auto; bottom: calc(100% + 8px); }
+      .center .popup { top: calc(100% + 36px); }
+      .mobile-description {
+        display: block;
+        margin-top: 5px;
+        font-family: Arial, "Noto Sans Devanagari", sans-serif;
+        font-size: .76rem;
+        line-height: 1.4;
+      }
+      section { padding: 1rem; }
+      legend { font-size: 1.6rem; }
+      #inner-nav { margin-top: 0; }
+      #inner-nav a { padding: 7px 10px; font-size: .85rem; }
+      #access-panel label { flex-basis: 100%; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; }
+    }
+    :root { --button-color: #1e3a5f; }
+    .hub-link, .hub-link.center-link,
+    .hub-link:hover, .hub-link.center-link:hover,
+    button, button:hover:not(:disabled),
+    #book-list button, #book-list button:hover,
+    #inner-nav a, #inner-nav a:hover,
+    .about-links a, .about-links a:hover,
+    input::file-selector-button {
+      background: var(--button-color);
+      border-color: var(--button-color);
+      color: #fff;
+    }
+    .hub-link small, .hub-link:hover small { color: #e6eef7; }
+    .hub-link:hover, button:hover:not(:disabled),
+    #book-list button:hover, #inner-nav a:hover,
+    .about-links a:hover, input::file-selector-button:hover {
+      outline: 2px solid var(--button-color);
+      outline-offset: 3px;
+    }
+    .popup {
+      background: var(--button-color);
+      border-color: var(--button-color);
+      box-shadow: 4px 4px 0 #fff, 5px 5px 0 var(--button-color);
+    }
+    :focus-visible { outline: 3px solid var(--button-color); outline-offset: 4px; }
+  </style>
+</head>
+<body>
+
+  <div class="shell">
+  <nav id="inner-nav" aria-label="Page navigation" hidden>
+    <a href="#/" id="back-home">← Back to home</a>
+    <a href="#/about">विद्यामित्र — How it works</a>
+  </nav>
+
+  <main id="home" hidden>
+    <div class="hub">
+      <div class="hub-item top">
+        <a class="hub-link" href="#/books" aria-describedby="tip-books">
+          <span lang="hi">विद्यामित्र</span><small>Book index</small>
+          <span class="mobile-description">Add, manage, and search your books.</span>
+        </a>
+        <div class="popup" id="tip-books" role="tooltip"><strong>विद्यामित्र — Book index</strong>Add a PDF, a text file, or a public link. View or delete indexed books and search for passages.</div>
+      </div>
+      <div class="hub-item left">
+        <a class="hub-link" href="#/situation" aria-describedby="tip-situation">
+          <span lang="hi">परिस्थिति</span><small>paristhiti · Situation</small>
+          <span class="mobile-description">Connect an everyday situation to a book.</span>
+        </a>
+        <div class="popup" id="tip-situation" role="tooltip"><strong>परिस्थिति — Situation</strong>Speak, upload audio, or type about a day-to-day situation. Get an answer with quotes from your indexed books.</div>
+      </div>
+      <div class="hub-item center">
+        <h1><a class="hub-link center-link" href="#/about" aria-describedby="tip-about">
+          <span>विद्यामित्र (vidyāmitra)</span><span class="how">How it works</span>
+        </a></h1>
+        <div class="popup" id="tip-about" role="tooltip"><strong>How it works</strong>Read about विद्यामित्र's vision, objectives, and the way each reading feature works.</div>
+      </div>
+      <div class="hub-item right">
+        <a class="hub-link" href="#/translate" aria-describedby="tip-translate">
+          <span lang="hi">अनुवाद</span><small>anuvāda · Not yet available</small>
+          <span class="mobile-description">Translation is planned for a later phase.</span>
+        </a>
+        <div class="popup" id="tip-translate" role="tooltip"><strong>अनुवाद — Translation</strong>Not yet available. This planned feature will translate a passage you supply into the language you choose.</div>
+      </div>
+      <div class="hub-item bottom">
+        <a class="hub-link" href="#/explain" aria-describedby="tip-explain">
+          <span lang="hi">व्याख्या</span><small>vyākhyā · Explain</small>
+          <span class="mobile-description">Understand a passage or a page photo.</span>
+        </a>
+        <div class="popup" id="tip-explain" role="tooltip"><strong>व्याख्या — Explain</strong>Paste a passage or upload a photo of one page to get an explanation. Ask for a real-life example afterward if you want one.</div>
+      </div>
+    </div>
+  </main>
+
+  <section id="access-panel" hidden>
+    <form id="access-form">
+      <label for="access-secret">Access secret</label>
+      <input id="access-secret" type="password" autocomplete="current-password" required>
+      <button type="submit">Unlock</button>
+      <p id="access-message" role="status"></p>
+    </form>
+  </section>
+
+  <section id="book-bank" class="feature" hidden>
+    <fieldset>
+      <legend>विद्यामित्र</legend>
+      <p>Add a PDF copy of a book, a UTF-8 text file, or a public http(s) link. A scanned PDF is read with Document AI. Search returns passages from every indexed source.</p>
+      <form id="upload-form">
+        <label>Title <input id="book-title" name="title" type="text"></label>
+        <label>PDF or text <input id="book-file" name="file" type="file" accept=".txt,.pdf,text/plain,application/pdf" required></label>
+        <button type="submit">Upload</button>
+      </form>
+      <form id="link-form">
+        <label>Link <input id="book-url" name="url" type="url" placeholder="https://example.com/book.pdf" required></label>
+        <label>Link title <input id="link-title" name="title" type="text"></label>
+        <button type="submit">Index link</button>
+      </form>
+      <p id="book-message"></p>
+      <ul id="book-list"></ul>
+      <form id="search-form">
+        <label>Search <input id="book-query" name="query" type="text"></label>
+        <button type="submit">Search</button>
+      </form>
+      <ul id="search-results"></ul>
+    </fieldset>
+  </section>
+
+  <section id="situation" class="feature" hidden>
+    <fieldset>
+      <legend>परिस्थिति (paristhiti)</legend>
+      <p>Dictate a day-to-day situation, confusion, or doubt, up to 28 seconds. Check the transcript and edit it before sending. The answer relates your situation to an indexed book and quotes it, so you can read further. If no book is close enough, the answer comes from model knowledge and says so.</p>
+      <button type="button" id="record-start">Record</button>
+      <button type="button" id="record-stop" disabled>Stop</button>
+      <span id="record-status"></span>
+      <label>Or upload a short audio clip <input id="clip-file" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm,.flac"></label>
+      <label for="situation-text">Transcript</label>
+      <textarea id="situation-text" rows="4" placeholder="Your dictated words appear here. You can edit them, or type your situation."></textarea>
+      <button type="button" id="situation-send">Find a book for this</button>
+      <p id="situation-message"></p>
+      <div id="situation-result" hidden>
+        <span id="grounding-label" class="label"></span>
+        <div id="situation-answer" class="answer"></div>
+        <h3 id="citations-heading">Citations</h3>
+        <div id="situation-citations"></div>
+      </div>
+    </fieldset>
+  </section>
+
+  <section id="explain" class="feature" hidden>
+    <fieldset>
+      <legend>व्याख्या (vyākhyā)</legend>
+      <p>Paste a citation or passage, or upload a photo of one page (JPEG, PNG, TIFF, or a one-page PDF). The explanation uses only that text. It does not search the book index, and it leaves out real-life examples. After the explanation appears, you can ask for a real-life example.</p>
+      <label for="explain-text">Passage</label>
+      <textarea id="explain-text" rows="5" placeholder="Paste the passage to explain."></textarea>
+      <label>Or upload one page <input id="explain-file" type="file" accept=".jpg,.jpeg,.png,.tif,.tiff,.pdf,image/jpeg,image/png,image/tiff,application/pdf"></label>
+      <button type="button" id="explain-send">व्याख्या</button>
+      <p id="explain-message"></p>
+      <div id="explain-result" hidden>
+        <div id="explain-passage-block" hidden>
+          <h3>Text read from the page</h3>
+          <blockquote id="explain-passage" class="answer"></blockquote>
+        </div>
+        <h3>Explanation</h3>
+        <div id="explain-output" class="answer"></div>
+        <button type="button" id="example-send" hidden>Create a real-life example</button>
+        <div id="example-block" hidden>
+          <h3>Real-life example</h3>
+          <div id="example-output" class="answer"></div>
+        </div>
+      </div>
+    </fieldset>
+  </section>
+
+  <section id="translate" class="feature" hidden>
+    <fieldset disabled>
+      <legend>अनुवाद (anuvāda)</legend>
+      <p><strong>Not yet available.</strong> Translation is planned for phase 5. You will be able to cite a passage or upload a page and choose a language.</p>
+      <button type="button">अनुवाद</button>
+    </fieldset>
+  </section>
+
+  <section id="about" class="about" hidden>
+    <h1>How विद्यामित्र works</h1>
+    <h2>Vision and objective</h2>
+    <p class="lead">विद्यामित्र (vidyāmitra) is a Sarvam-powered app that helps build reading habits. It connects a day-to-day problem to a passage from a book and quotes that book, giving the reader a reason to go on and read further.</p>
+    <p>The objective is to make reading a natural next step from everyday questions, confusion, and doubts. The app helps you find a relevant passage, understand a passage you already have, and, when translation becomes available, read a passage in another language.</p>
+    <ul>
+      <li><strong>Lead readers back to books.</strong> Verified quotations include the book title and page so you can find the passage and continue reading.</li>
+      <li><strong>Make the source of an answer clear.</strong> An answer from the book index is distinguished from one based on the model's own knowledge.</li>
+      <li><strong>Let the reader control the input.</strong> You can review and edit a dictated transcript before sending it, and a real-life example is added to an explanation only when you ask for one.</li>
+      <li><strong>Support reading across languages.</strong> Situation answers use the speaker's language. Translation of a supplied passage into a chosen language is planned and is not yet available.</li>
+    </ul>
+
+    <h2>How it works</h2>
+    <h3>1. Build the book index — विद्यामित्र</h3>
+    <p>The book index is a retrieval-augmented generation (RAG) pipeline. It supplies passages to परिस्थिति.</p>
+    <ol>
+      <li><strong>Add a source.</strong> Upload a UTF-8 text file or a PDF, or provide a public http(s) link to a PDF or web page.</li>
+      <li><strong>Extract the text.</strong> Text and PDFs with a text layer are read directly. Scanned or image-only PDFs are read with Sarvam Document AI (<code>sarvam-vision-v1</code>), with a default limit of 20 pages for this scanning step.</li>
+      <li><strong>Split and store.</strong> The text is divided into overlapping passages. Each passage keeps its book title and page. <code>embeddinggemma-2</code> converts the passages into numerical representations so the app can search by similarity.</li>
+      <li><strong>Manage and search.</strong> You can list indexed books, delete a book, and search across all indexed sources. Deleting a book removes its passages from the index.</li>
+    </ol>
+
+    <h3>2. Find a book for a situation — परिस्थिति (paristhiti)</h3>
+    <ol>
+      <li>Record up to 28 seconds, upload a short audio clip, or type your situation. Sarvam Dictate transcribes audio, and you can edit the transcript before sending it.</li>
+      <li>The app compares your situation with every indexed source and retrieves up to five passages, keeping only those that meet the similarity cutoff (0.45 by default).</li>
+      <li>If matching passages exist, <code>sarvam-105b</code> answers using them. The app checks quotations against the retrieved passages and shows verified quotes with the book title and page.</li>
+      <li>If no passage is close enough, <code>sarvam-105b</code> answers from its own knowledge in the speaker's language. That answer is labeled as model knowledge and has no book citations.</li>
+    </ol>
+
+    <h3>3. Understand a passage — व्याख्या (vyākhyā)</h3>
+    <p>Paste a passage or upload one page as a JPEG, PNG, TIFF, or one-page PDF. Sarvam Document AI reads an uploaded page and shows the extracted text. <code>sarvam-105b</code> explains only the text you supplied. After the explanation appears, you can press <strong>Create a real-life example</strong> to request an example in a separate step.</p>
+
+    <h3>4. Read a passage in another language — अनुवाद (anuvāda)</h3>
+    <p><strong>Not yet available.</strong> Translation is planned for phase 5. You will be able to paste a passage or upload one page and choose a language. <code>sarvam-translate:v1</code> will translate it and show the source text beside the translation.</p>
+    <p>व्याख्या and अनुवाद use only the passage you supply. They do not search the book index. Translating whole documents is outside the scope of this app.</p>
+
+    <h2>Access and storage</h2>
+    <p>The server holds the Sarvam API key; the browser does not receive it. When an access secret is configured, including on the public deployment, enter it to unlock the app's features. The secret stays in the page's memory, so moving between these pages keeps you unlocked, while reloading the page requires entering it again.</p>
+    <p>Locally, indexed books are stored on disk until you delete them. The public app restores its initial book index from an encrypted snapshot. Books added or deleted on the public app do not persist after the service restarts. Explanations are kept temporarily in memory so that you can request an example.</p>
+
+    <nav class="about-links" aria-label="Open a feature">
+      <a href="#/books">विद्यामित्र — Book index</a>
+      <a href="#/situation">परिस्थिति</a>
+      <a href="#/explain">व्याख्या</a>
+      <a href="#/translate">अनुवाद — Not yet available</a>
+    </nav>
+  </section>
+  <p id="connection-message" role="status"></p>
+  </div>
+  <script>
+    let accessSecret = "";
+    const browserFetch = window.fetch.bind(window);
+
+    async function apiFetch(input, options = {}) {
+      if (typeof input === "string" && input.startsWith("/api/")) {
+        const headers = new Headers(options.headers || {});
+        if (accessSecret) {
+          headers.set("X-Access-Secret", accessSecret);
+        }
+        const response = await browserFetch(input, { ...options, headers });
+        if (response.status === 401) {
+          document.querySelector("#access-panel").hidden = false;
+        }
+        return response;
+      }
+      return browserFetch(input, options);
+    }
+
+    const message = document.querySelector("#book-message");
+    const list = document.querySelector("#book-list");
+    const results = document.querySelector("#search-results");
+
+    function showError(payload) {
+      const text = payload && payload.error && payload.error.message
+        ? payload.error.message
+        : "The request failed.";
+      message.textContent = text;
+    }
+
+    async function refreshBooks() {
+      const response = await apiFetch("/api/bookbank/books");
+      const payload = await response.json();
+      if (!response.ok) {
+        showError(payload);
+        return;
+      }
+      list.replaceChildren();
+      for (const book of payload.books) {
+        const item = document.createElement("li");
+        const where = book.source_url ? " — " + book.source_url : "";
+        item.textContent = book.title + " — " + book.chunk_count + " chunks — " + book.source_kind + where + " ";
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = "Delete";
+        button.addEventListener("click", async () => {
+          const deleted = await apiFetch("/api/bookbank/books/" + book.id, { method: "DELETE" });
+          const body = await deleted.json();
+          if (!deleted.ok) {
+            showError(body);
+            return;
+          }
+          message.textContent = "Deleted " + book.title + ".";
+          refreshBooks();
+        });
+        item.append(button);
+        list.append(item);
+      }
+    }
+
+    document.querySelector("#upload-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const file = document.querySelector("#book-file").files[0];
+      if (!file) {
+        message.textContent = "Choose a file.";
+        return;
+      }
+      const body = new FormData();
+      body.append("file", file);
+      const title = document.querySelector("#book-title").value.trim();
+      if (title) {
+        body.append("title", title);
+      }
+      const response = await apiFetch("/api/bookbank/books", { method: "POST", body });
+      const payload = await response.json();
+      if (!response.ok) {
+        showError(payload);
+        return;
+      }
+      message.textContent = "Indexed " + payload.title + " (" + payload.chunk_count + " chunks, " + payload.source_kind + ").";
+      document.querySelector("#upload-form").reset();
+      refreshBooks();
+    });
+
+    document.querySelector("#link-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const url = document.querySelector("#book-url").value.trim();
+      const title = document.querySelector("#link-title").value.trim();
+      const response = await apiFetch("/api/bookbank/links", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url, title })
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        showError(payload);
+        return;
+      }
+      message.textContent = "Indexed " + payload.title + " (" + payload.chunk_count + " chunks, " + payload.source_kind + ").";
+      document.querySelector("#link-form").reset();
+      refreshBooks();
+    });
+
+    document.querySelector("#search-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const query = document.querySelector("#book-query").value.trim();
+      const response = await apiFetch("/api/bookbank/retrieve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query })
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        showError(payload);
+        return;
+      }
+      message.textContent = "";
+      results.replaceChildren();
+      if (payload.spans.length === 0) {
+        const item = document.createElement("li");
+        item.textContent = "No passage scored at or above the cutoff.";
+        results.append(item);
+        return;
+      }
+      for (const span of payload.spans) {
+        const item = document.createElement("li");
+        const heading = document.createElement("div");
+        const from = span.source_url ? " — " + span.source_url : "";
+        heading.textContent = span.title + ", page " + span.page + ", " + span.source_kind + from + ", score " + span.score.toFixed(3);
+        const snippet = document.createElement("div");
+        snippet.className = "snippet";
+        snippet.textContent = span.text;
+        item.append(heading, snippet);
+        results.append(item);
+      }
+    });
+
+
+    const situationMessage = document.querySelector("#situation-message");
+    const recordStart = document.querySelector("#record-start");
+    const recordStop = document.querySelector("#record-stop");
+    const recordStatus = document.querySelector("#record-status");
+    const situationText = document.querySelector("#situation-text");
+    const MAX_RECORD_MS = 28000;
+    let speakerLanguage = "";
+    let audioContext = null;
+    let mediaStream = null;
+    let recorderNode = null;
+    let recordedChunks = [];
+    let recordTimer = null;
+
+    function situationError(payload) {
+      situationMessage.textContent = payload && payload.error && payload.error.message
+        ? payload.error.message
+        : "The request failed.";
+    }
+
+    function encodeWav(chunks, inputRate) {
+      let length = 0;
+      for (const chunk of chunks) length += chunk.length;
+      const merged = new Float32Array(length);
+      let offset = 0;
+      for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.length; }
+      const ratio = inputRate / 16000;
+      const outLength = Math.floor(merged.length / ratio);
+      const out = new Int16Array(outLength);
+      for (let i = 0; i < outLength; i++) {
+        const start = Math.floor(i * ratio);
+        const end = Math.min(merged.length, Math.max(start + 1, Math.floor((i + 1) * ratio)));
+        let sum = 0;
+        for (let j = start; j < end; j++) sum += merged[j];
+        const sample = Math.max(-1, Math.min(1, sum / (end - start)));
+        out[i] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+      }
+      const buffer = new ArrayBuffer(44 + out.length * 2);
+      const view = new DataView(buffer);
+      const writeText = (at, text) => { for (let i = 0; i < text.length; i++) view.setUint8(at + i, text.charCodeAt(i)); };
+      writeText(0, "RIFF");
+      view.setUint32(4, 36 + out.length * 2, true);
+      writeText(8, "WAVE");
+      writeText(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, 16000, true);
+      view.setUint32(28, 32000, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeText(36, "data");
+      view.setUint32(40, out.length * 2, true);
+      for (let i = 0; i < out.length; i++) view.setInt16(44 + i * 2, out[i], true);
+      return new Blob([buffer], { type: "audio/wav" });
+    }
+
+    async function sendClip(blob, filename) {
+      situationMessage.textContent = "Transcribing…";
+      const body = new FormData();
+      body.append("file", blob, filename);
+      const response = await apiFetch("/api/dictate", { method: "POST", body });
+      const payload = await response.json();
+      if (!response.ok) {
+        situationError(payload);
+        recordStatus.textContent = "";
+        return;
+      }
+      situationText.value = payload.text;
+      speakerLanguage = payload.language_code || "";
+      situationMessage.textContent = payload.degraded
+        ? "Transcript ready, but Dictate could not finish it (" + payload.degraded + "). Check it before sending."
+        : "Transcript ready. Edit it if needed, then send.";
+      recordStatus.textContent = "";
+      situationText.focus();
+    }
+
+    async function stopRecording() {
+      if (!recorderNode) return;
+      clearTimeout(recordTimer);
+      const node = recorderNode;
+      recorderNode = null;
+      node.disconnect();
+      const rate = audioContext.sampleRate;
+      mediaStream.getTracks().forEach((track) => track.stop());
+      await audioContext.close();
+      recordStart.disabled = false;
+      recordStop.disabled = true;
+      const blob = encodeWav(recordedChunks, rate);
+      recordedChunks = [];
+      await sendClip(blob, "situation.wav");
+    }
+
+    recordStart.addEventListener("click", async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        situationMessage.textContent = "This browser cannot record. Upload a clip or type your situation.";
+        return;
+      }
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (error) {
+        situationMessage.textContent = "The microphone is not available. Upload a clip or type your situation.";
+        return;
+      }
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const source = audioContext.createMediaStreamSource(mediaStream);
+      recorderNode = audioContext.createScriptProcessor(4096, 1, 1);
+      recordedChunks = [];
+      recorderNode.onaudioprocess = (event) => {
+        recordedChunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+      };
+      const mute = audioContext.createGain();
+      mute.gain.value = 0;
+      source.connect(recorderNode);
+      recorderNode.connect(mute);
+      mute.connect(audioContext.destination);
+      recordStart.disabled = true;
+      recordStop.disabled = false;
+      recordStatus.textContent = "Recording… stops by itself at 28 seconds.";
+      situationMessage.textContent = "";
+      recordTimer = setTimeout(stopRecording, MAX_RECORD_MS);
+    });
+
+    recordStop.addEventListener("click", stopRecording);
+
+    document.querySelector("#clip-file").addEventListener("change", async (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      speakerLanguage = "";
+      await sendClip(file, file.name);
+      event.target.value = "";
+    });
+
+    situationText.addEventListener("input", () => { speakerLanguage = ""; });
+
+    document.querySelector("#situation-send").addEventListener("click", async () => {
+      const text = situationText.value.trim();
+      if (!text) {
+        situationMessage.textContent = "Record, upload, or type a situation first.";
+        return;
+      }
+      situationMessage.textContent = "Looking through the books…";
+      const response = await apiFetch("/api/flows/situation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, language: speakerLanguage })
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        situationError(payload);
+        return;
+      }
+      situationMessage.textContent = "";
+      const result = document.querySelector("#situation-result");
+      const label = document.querySelector("#grounding-label");
+      result.hidden = false;
+      label.textContent = payload.grounding === "model_knowledge"
+        ? "Model knowledge — not from the book index"
+        : "From the book index";
+      label.className = payload.grounding === "model_knowledge" ? "label model" : "label";
+      document.querySelector("#situation-answer").textContent = payload.answer;
+      const citations = document.querySelector("#situation-citations");
+      const heading = document.querySelector("#citations-heading");
+      citations.replaceChildren();
+      if (payload.grounding === "model_knowledge") {
+        heading.hidden = true;
+        return;
+      }
+      heading.hidden = false;
+      if (payload.citations.length === 0) {
+        const note = document.createElement("p");
+        note.textContent = "No quote matched the retrieved passages word for word. These passages were retrieved:";
+        citations.append(note);
+        for (const span of payload.retrieved) {
+          const item = document.createElement("div");
+          item.textContent = span.title + ", page " + span.page;
+          citations.append(item);
+        }
+        return;
+      }
+      for (const citation of payload.citations) {
+        const quote = document.createElement("blockquote");
+        const words = document.createElement("div");
+        words.textContent = "“" + citation.quote + "”";
+        const source = document.createElement("cite");
+        source.textContent = citation.title + ", page " + citation.page;
+        quote.append(words, source);
+        citations.append(quote);
+      }
+    });
+
+    const explainText = document.querySelector("#explain-text");
+    const explainFile = document.querySelector("#explain-file");
+    const explainMessage = document.querySelector("#explain-message");
+    const explainResult = document.querySelector("#explain-result");
+    const exampleSend = document.querySelector("#example-send");
+    const exampleBlock = document.querySelector("#example-block");
+    let explanationId = "";
+
+    function explainError(payload) {
+      explainMessage.textContent = payload && payload.error && payload.error.message
+        ? payload.error.message
+        : "The request failed.";
+    }
+
+    function resetExplanation() {
+      explanationId = "";
+      explainResult.hidden = true;
+      exampleSend.hidden = true;
+      exampleSend.disabled = false;
+      exampleBlock.hidden = true;
+      document.querySelector("#example-output").textContent = "";
+    }
+
+    explainText.addEventListener("input", () => {
+      if (explainText.value.trim()) explainFile.value = "";
+    });
+    explainFile.addEventListener("change", () => {
+      if (explainFile.files[0]) explainText.value = "";
+    });
+
+    document.querySelector("#explain-send").addEventListener("click", async () => {
+      const text = explainText.value.trim();
+      const file = explainFile.files[0];
+      if (!text && !file) {
+        explainMessage.textContent = "Paste a passage or choose a photo of one page.";
+        return;
+      }
+      resetExplanation();
+      explainMessage.textContent = file ? "Reading the page and explaining…" : "Explaining…";
+      let response;
+      if (file) {
+        const body = new FormData();
+        body.append("file", file);
+        response = await apiFetch("/api/flows/explain", { method: "POST", body });
+      } else {
+        response = await apiFetch("/api/flows/explain", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text })
+        });
+      }
+      const payload = await response.json();
+      if (!response.ok) {
+        explainError(payload);
+        return;
+      }
+      explanationId = payload.explanation_id;
+      explainResult.hidden = false;
+      const passageBlock = document.querySelector("#explain-passage-block");
+      passageBlock.hidden = payload.source !== "image";
+      document.querySelector("#explain-passage").textContent = payload.source === "image" ? payload.passage : "";
+      document.querySelector("#explain-output").textContent = payload.explanation;
+      exampleSend.hidden = false;
+      explainMessage.textContent = "";
+    });
+
+    exampleSend.addEventListener("click", async () => {
+      if (!explanationId) return;
+      exampleSend.disabled = true;
+      explainMessage.textContent = "Creating a real-life example…";
+      const response = await apiFetch("/api/flows/explain/" + encodeURIComponent(explanationId) + "/example", { method: "POST" });
+      const payload = await response.json();
+      if (!response.ok) {
+        explainError(payload);
+        exampleSend.disabled = false;
+        return;
+      }
+      document.querySelector("#example-output").textContent = payload.example;
+      exampleBlock.hidden = false;
+      exampleSend.hidden = true;
+      explainMessage.textContent = "";
+    });
+
+    const accessPanel = document.querySelector("#access-panel");
+    const accessInput = document.querySelector("#access-secret");
+    const accessMessage = document.querySelector("#access-message");
+    document.querySelector("#access-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      accessSecret = accessInput.value.trim();
+      try {
+        const response = await browserFetch("/api/bookbank/books", {
+          headers: { "X-Access-Secret": accessSecret }
+        });
+        if (!response.ok) {
+          accessSecret = "";
+          accessMessage.textContent = response.status === 401
+            ? "The access secret is not correct."
+            : "Could not check the access secret. Try again.";
+          return;
+        }
+        accessInput.value = "";
+        accessMessage.textContent = "";
+        accessPanel.hidden = true;
+        await refreshBooks();
+      } catch (_) {
+        accessSecret = "";
+        accessMessage.textContent = "Could not check the access secret. Try again.";
+      }
+    });
+
+    browserFetch("/access-config")
+      .then((response) => response.json())
+      .then((config) => {
+        if (config.required) {
+          accessPanel.hidden = false;
+        } else {
+          refreshBooks();
+        }
+      })
+      .catch(() => {
+        message.textContent = "Could not connect to the app. Reload the page to try again.";
+        document.querySelector("#connection-message").textContent = message.textContent;
+      });
+  </script>
+
+  <script>
+    const views = {
+      "#/": "home",
+      "#/books": "book-bank",
+      "#/situation": "situation",
+      "#/explain": "explain",
+      "#/translate": "translate",
+      "#/about": "about"
+    };
+    const viewTitles = {
+      "home": "",
+      "book-bank": "विद्यामित्र — Book index",
+      "situation": "परिस्थिति (paristhiti)",
+      "explain": "व्याख्या (vyākhyā)",
+      "translate": "अनुवाद (anuvāda)",
+      "about": "How it works"
+    };
+    let currentView = null;
+    let lastHomeLink = null;
+
+    function renderView() {
+      const hash = window.location.hash;
+      const target = Object.prototype.hasOwnProperty.call(views, hash) ? views[hash] : "home";
+      const previous = currentView;
+      for (const id of Object.values(views)) {
+        document.getElementById(id).hidden = id !== target;
+      }
+      document.getElementById("inner-nav").hidden = target === "home";
+      document.title = (viewTitles[target] ? viewTitles[target] + " — " : "") + "विद्यामित्र (vidyāmitra)";
+      currentView = target;
+      if (previous !== null && previous !== target) {
+        window.scrollTo(0, 0);
+        if (target === "home" && lastHomeLink) {
+          lastHomeLink.focus({ preventScroll: true });
+        } else if (target !== "home") {
+          document.getElementById("back-home").focus({ preventScroll: true });
+        } else {
+          document.querySelector(".center-link").focus({ preventScroll: true });
+        }
+      }
+    }
+
+    document.querySelectorAll(".hub-item").forEach((item) => {
+      const link = item.querySelector(".hub-link");
+      link.addEventListener("click", () => { lastHomeLink = link; });
+      item.addEventListener("mouseleave", () => item.classList.remove("dismissed"));
+      item.addEventListener("mouseenter", () => item.classList.remove("dismissed"));
+      item.addEventListener("focusout", () => item.classList.remove("dismissed"));
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        document.querySelectorAll(".hub-item").forEach((item) => item.classList.add("dismissed"));
+      }
+    });
+    document.addEventListener("focusin", (event) => {
+      const item = event.target.closest(".hub-item");
+      if (item) item.classList.remove("dismissed");
+    });
+    window.addEventListener("hashchange", renderView);
+    window.addEventListener("popstate", renderView);
+    renderView();
+  </script>
+</body>
+</html>
