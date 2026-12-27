@@ -1,4 +1,4 @@
-"""Book Bank HTTP routes.
+"""Book-index HTTP routes for विद्यामित्र (vidyāmitra).
 
 Health stays open. These routes check the access secret only when one is
 configured. Phase 2 leaves it empty on loopback so the page can upload

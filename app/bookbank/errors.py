@@ -1,4 +1,4 @@
-"""Errors the Book Bank routes return as JSON."""
+"""Errors the book-index routes return as JSON."""
 
 
 class BookBankError(Exception):

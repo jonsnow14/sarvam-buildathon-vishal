@@ -2,7 +2,8 @@
 
 | | |
 | --- | --- |
-| Status | Phases 1 and 2 are implemented locally. Phases 3–5 are still design. |
+| Name | विद्यामित्र (vidyāmitra) |
+| Status | Phases 1 to 3 are implemented locally. Phases 4 and 5 are still design. |
 | Plan | `docs/roadmap.md` |
 | Branch | `dev` |
 | Live | 30 December 2026, one public HTTPS URL |
@@ -13,20 +14,22 @@ This document is the design and the implementation shape of the project. The roa
 
 Phase 1 replaced `chat.py`. The process is `python -m app`. `app/settings.py` pins `sarvam-105b` and `embeddinggemma-2` and reads `SARVAM_API_KEY` from the environment. `app/sarvam_client.py` builds one `SarvamAI` client. `GET /health` returns `{"status":"ok"}`.
 
-Phase 2 adds `app/bookbank/`. An upload or a public link is extracted, chunked, embedded, and stored in `data/bookbank.sqlite` with `data/vectors.npy`. PDF copies and linked pages are in that same index. `GET/POST/DELETE /api/bookbank/books` lists, adds, and removes books. `POST /api/bookbank/links` fetches a public URL. `POST /api/bookbank/retrieve` returns the top spans from every source at or above 0.45 and does not call `sarvam-105b`. The Book Bank region on the page is enabled. Situation, Explain, and Translate stay disabled. The flow modules in the table below are the later phases. `.env`, `.venv/`, and `data/` stay untracked. The records of why each phase is shaped this way are `docs/phase-1.md` and `docs/phase-2.md`.
+Phase 2 adds `app/bookbank/`. An upload or a public link is extracted, chunked, embedded, and stored in `data/bookbank.sqlite` with `data/vectors.npy`. PDF copies and linked pages are in that same index. `GET/POST/DELETE /api/bookbank/books` lists, adds, and removes books. `POST /api/bookbank/links` fetches a public URL. `POST /api/bookbank/retrieve` returns the top spans from every source at or above 0.45 and does not call `sarvam-105b`. The विद्यामित्र region on the page is enabled.
+
+Phase 3 adds `app/services/`. `POST /api/dictate` sends a clip of at most 30 seconds to `client.dictate.transcribe` with `model="dictate-v1-2026-11-05"` and `language_code="auto"`, and returns the finished `text`, the raw `transcript`, the detected `language_code`, and `degraded`. A WAV clip longer than 30 seconds is rejected before the call. `POST /api/flows/situation` takes the edited transcript and runs embed query, retrieve, gate, augment, generate, and cite-check through `app/services/situation.py`. The gate is the retrieval cutoff: spans at or above 0.45 remain. On a hit, one `sarvam-105b` call receives the spans fenced in `<passages>` and is asked for JSON with `answer` and `quotes`. Each quote is kept as a citation only when its normalized form is a substring of a span retrieved for that call. The citations also include verified quotations found in the answer itself, and a quotation in the answer that fails cite-check loses its quote marks, so it is not shown as a quotation. On a miss, one `sarvam-105b` call receives no spans, the answer starts with `This answer is from model knowledge, not from विद्यामित्र.`, and `citations` is empty. Every quotation in a model-knowledge answer loses its quote marks, because no span can verify it. The server sets `grounding` from the gate. The परिस्थिति region is enabled. व्याख्या and अनुवाद stay disabled. The implementation note is `docs/phase-3.md`. `.env`, `.venv/`, and `data/` stay untracked. The records of why each phase is shaped this way are `docs/phase-1.md` and `docs/phase-2.md`.
 
 ## Product
 
-One local Python app, one page, three flows, and a Book Bank.
+विद्यामित्र (vidyāmitra) is one local Python app, one page, and three flows. The first region is the book index.
 
-| Flow | User input | Reading step | Model that answers | Book Bank |
+| Flow | User input | Reading step | Model that answers | Book index |
 | --- | --- | --- | --- | --- |
-| Situation | Dictated circumstances, confusion, or doubts | Sarvam Dictate | `sarvam-105b` | RAG retrieval |
-| Explain | Pasted citation, or a photo of the page | Document AI when the input is an image | `sarvam-105b` | The user supplies the passage |
+| परिस्थिति (paristhiti) | Dictated circumstances, confusion, or doubts | Sarvam Dictate | `sarvam-105b` | RAG retrieval |
+| व्याख्या (vyākhyā) | Pasted citation, or a photo of the page | Document AI when the input is an image | `sarvam-105b` | The user supplies the passage |
 | Example | A request after an explanation | The stored explanation | `sarvam-105b`, second call | The stored passage and explanation |
-| Translate | Pasted passage or a page image, plus a target language | Document AI when the input is an image | `sarvam-translate:v1` | The user supplies the passage |
+| अनुवाद (anuvāda) | Pasted passage or a page image, plus a target language | Document AI when the input is an image | `sarvam-translate:v1` | The user supplies the passage |
 
-A situation with no close Book Bank span is answered from the model's training and knowledge, in the speaker's language, and labeled as model knowledge. An explanation contains a real-life example only after the user asks for one.
+A situation with no close span in the book index is answered from the model's training and knowledge, in the speaker's language, and labeled as model knowledge. An explanation contains a real-life example only after the user asks for one.
 
 ```mermaid
 flowchart TD
@@ -34,7 +37,7 @@ flowchart TD
   page[Single page]
   api[App API]
   dictate[Sarvam Dictate]
-  rag[Book Bank RAG]
+  rag[Book index]
   docai[Document AI]
   llm[sarvam-105b]
   translate[sarvam-translate:v1]
@@ -60,15 +63,15 @@ The app is one process, started with `python -m app`.
 | `app/bookbank/` | RAG index and retrieval. |
 | `app/services/dictate.py` | Clip transcription. |
 | `app/services/situation.py` | Query-time RAG and the 105B answer. |
-| `app/services/image_text.py` | One page image or one-page PDF to text. Shared by Explain and Translate. |
+| `app/services/image_text.py` | One page image or one-page PDF to text. Shared by व्याख्या and अनुवाद. |
 | `app/services/explain.py` | One explanation call. Stores the result for the example action. |
 | `app/services/example.py` | Second 105B call. Loads a stored explanation. |
-| `app/services/translate_flow.py` | Chunk the passage and call Sarvam Translate. |
-| `app/static/index.html` | Four regions: Book Bank, Situation, Explain, Translate. |
+| `app/services/translate_flow.py` | Chunk the passage and call `sarvam-translate:v1`. |
+| `app/static/index.html` | Four regions: विद्यामित्र, परिस्थिति, व्याख्या, अनुवाद. |
 
 Handlers stay synchronous. One developer, one laptop, then one host. The Sarvam key is read on the server. The browser never receives it.
 
-## Book Bank RAG
+## Book index
 
 Indexing runs on upload. Querying runs when a situation is submitted. `sarvam-105b` runs only at generation.
 
@@ -82,7 +85,7 @@ flowchart LR
   end
 
   subgraph query [Query on a situation]
-    Q[Situation text] --> QE[Embed the query]
+    Q[परिस्थिति text] --> QE[Embed the query]
     QE --> RT[Retrieve top spans]
     RT --> GATE{Score at or above 0.45?}
     GATE -->|yes| AUG[Augment the prompt]
@@ -111,7 +114,7 @@ Deleting a book removes its chunks and vectors and rebuilds the matrix.
 2. **Retrieve.** Cosine similarity, top 5.
 3. **Gate.** Drop every span under 0.45. Spans left: put them in the prompt as data. No spans: call 105B with an empty context and the model-knowledge label.
 4. **Generate.** One `sarvam-105b` call. The answer is in the speaker's language. Retrieved text is fenced as data.
-5. **Cite-check.** A quote is shown only when the normalized quote is a substring of a span retrieved for this call. Title and page are shown with it. The normalization is NFKC, removal of non-breaking and zero-width characters, and collapsed whitespace, applied to both the quote and the chunk. The displayed quote stays the model's original string.
+5. **Cite-check.** A quote is shown only when the normalized quote is a substring of a span retrieved for this call. Title and page are shown with it. The normalization is NFKC, removal of non-breaking and zero-width characters, and collapsed whitespace, applied to both the quote and the chunk. The displayed quote stays the model's original string. The same check runs on quotations written in the answer. One that fails loses its quote marks in the displayed answer, on both the book-index path and the model-knowledge path, while its words stay so the sentence remains readable. Apostrophes are not quote marks.
 
 The cutoff is configuration, default `0.45`. The server sets the grounding label. It does not take that label from the model text.
 
@@ -126,7 +129,7 @@ The cutoff is configuration, default `0.45`. The server sets the grounding label
 
 The live host keeps `data/` on persistent disk.
 
-## Situation
+## परिस्थिति (paristhiti)
 
 ```mermaid
 sequenceDiagram
@@ -146,19 +149,19 @@ sequenceDiagram
   API-->>UI: Answer, grounding label, citations
 ```
 
-Dictate is the clip route, audio at most 30 seconds. The page records 16 kHz mono WAV and stops at 28 seconds. The user can edit the transcript before the RAG query. `degraded` stays on the dictate response.
+Dictate is the clip route, audio at most 30 seconds. The page records with the Web Audio API, downsamples to 16 kHz mono WAV, and stops at 28 seconds. A clip can also be uploaded. The page sends the detected language with the transcript unless the user edits the transcript, in which case the language is left to the text itself. The user can edit the transcript before the RAG query. `degraded` stays on the dictate response.
 
-## Explain and example
+## व्याख्या (vyākhyā) and example
 
-Explain accepts a pasted passage or one page image (JPEG, PNG, TIFF, or a one-page PDF). Multi-page files are rejected before Document AI is called. The image path uses `image_text`: Document AI Parse with `sarvam-vision-v1`, blocks in reading order. Page furniture (`header`, `footer`, `page number`, `folio`) is dropped. Unknown layout tags are kept.
+व्याख्या accepts a pasted passage or one page image (JPEG, PNG, TIFF, or a one-page PDF). Multi-page files are rejected before Document AI is called. The image path uses `image_text`: Document AI Parse with `sarvam-vision-v1`, blocks in reading order. Page furniture (`header`, `footer`, `page number`, `folio`) is dropped. Unknown layout tags are kept.
 
 One `sarvam-105b` call explains that text. The prompt forbids a real-life example. The response stores an explanation id.
 
 The example action is a separate request. It loads that id and makes a second `sarvam-105b` call with the passage and the explanation. An unknown id returns 404. The explain request itself has no example field.
 
-## Translate
+## अनुवाद (anuvāda)
 
-Translate accepts a pasted passage or the same single-page image. The image is read with `image_text`. The text is split at sentence boundaries into pieces of at most 1,800 characters. Each piece is `client.text.translate` with `model="sarvam-translate:v1"` and `mode="formal"`. Pieces are joined in order. The response shows the source text beside the translation and names the model `sarvam-translate:v1`.
+अनुवाद accepts a pasted passage or the same single-page image. The image is read with `image_text`. The text is split at sentence boundaries into pieces of at most 1,800 characters. Each piece is `client.text.translate` with `model="sarvam-translate:v1"` and `mode="formal"`. Pieces are joined in order. The response shows the source text beside the translation and names the model `sarvam-translate:v1`.
 
 `sarvam-105b` is not called. `source_language_code="auto"` is not sent. The user may set the source. If they leave it blank, `identify_language` may supply one of its 11 codes. If that returns nothing, the API responds that a source language is required and does not call translate. The target must be one of the 23 Sarvam-Translate codes. `speaker_gender` is omitted, so Hindi agreement follows the API default. The page says that.
 
@@ -178,25 +181,25 @@ All JSON errors use `{ "error": { "code", "message" } }`. When `ACCESS_SECRET` i
 | `POST /api/flows/situation` | RAG query and 105B answer. |
 | `POST /api/flows/explain` | Explanation of supplied text or one page. |
 | `POST /api/flows/explain/{id}/example` | Real-life example for a stored explanation. |
-| `POST /api/flows/translate` | Sarvam Translate of supplied text or one page. |
+| `POST /api/flows/translate` | अनुवाद of supplied text or one page. |
 
-Situation response fields: `answer`, `grounding` (`book_bank` or `model_knowledge`), `citations` (quote, title, page). A model-knowledge answer starts with `This answer is from model knowledge, not the Book Bank.` The server writes that sentence when the model did not.
+परिस्थिति response fields: `answer`, `grounding` (`book_bank` or `model_knowledge`), `citations` (quote, title, page). A model-knowledge answer starts with `This answer is from model knowledge, not from विद्यामित्र.` The server writes that sentence when the model did not.
 
 ## Models
 
 | Use | Model id | Call |
 | --- | --- | --- |
-| Situation, explanation, example | `sarvam-105b` | `client.chat.completions_v2` |
+| परिस्थिति, व्याख्या, example | `sarvam-105b` | `client.chat.completions_v2` |
 | Book and query embeddings | `embeddinggemma-2` | `POST /v2/embeddings` |
 | Dictation | `dictate-v1-2026-11-05` | `client.dictate.transcribe` |
 | Page images and scanned PDFs | `sarvam-vision-v1` | `client.doc_ai.parse`, then status and results |
 | Translation | `sarvam-translate:v1` | `client.text.translate` |
 
-`max_tokens` for 105B stays at 4096, with reasoning effort `low`. Chat requests set `max_retries` to 0 so a failed completion is not sent again by the SDK. Odia is `or-IN` for Dictate and `od-IN` for translate, language identification, and Document AI. That split lives in one language module.
+`max_tokens` for 105B stays at 4096. The design set reasoning effort `low`, but live `sarvam-105b` calls at `low` spent all 4096 completion tokens on reasoning and returned no answer, so परिस्थिति sends reasoning effort `none`. Chat requests set `max_retries` to 0 so a failed completion is not sent again by the SDK. Odia is `or-IN` for Dictate and `od-IN` for translate, language identification, and Document AI. That split lives in one language module.
 
 ## Page
 
-One static page, no build step. Four regions match the four product areas. A region stays disabled until the phase that owns it has shipped. The situation region shows the transcript, the grounding label, and the citations. The explain region enables **Create a real-life example** only after an explanation returns. The translate region shows source text and translation.
+One static page, no build step. Four regions match the four product areas. A region stays disabled until the phase that owns it has shipped. The परिस्थिति region shows the transcript, the grounding label, and the citations. The व्याख्या region enables **Create a real-life example** only after an explanation returns. The अनुवाद region shows source text and translation.
 
 Recording uses the Web Audio API in the browser, downsamples to 16 kHz mono, and posts WAV to the same origin.
 
@@ -216,7 +219,7 @@ The access secret is checked on every `/api` route. Health stays open so the hos
 
 ## Boundaries
 
-The app does not search the Book Bank for Explain or Translate. It does not add a spoken reply, a second chat model, accounts, or a separate vector database. Whole-file document translation is out of scope. Dictate jobs longer than the clip limit, and the live Dictate socket, are out of scope. Scanned books enter through the index OCR path. A page photo enters through Explain or Translate.
+The app does not search the book index for व्याख्या or अनुवाद. It does not add a spoken reply, a second chat model, accounts, or a separate vector database. Whole-file document translation is out of scope. Dictate jobs longer than the clip limit, and the live Dictate socket, are out of scope. Scanned books enter through the index OCR path. A page photo enters through व्याख्या or अनुवाद.
 
 ## Build order
 
@@ -227,5 +230,5 @@ The modules above land in the roadmap order.
 | 1 Foundation | 26 December 2026 | Process, settings, Sarvam client, health, empty page |
 | 2 RAG index | 27 December 2026 | Ingest, extract, chunk, embed, index, book routes |
 | 3 RAG query and situation | 28 December 2026 | Dictate, retrieve, gate, generate, cite-check |
-| 4 Explain | 29 December 2026 | `image_text`, explain, example action |
-| 5 Translate and go-live | 30 December 2026 | Translate flow, access secret, HTTPS URL, persistent index |
+| 4 व्याख्या | 29 December 2026 | `image_text`, explain, example action |
+| 5 अनुवाद and go-live | 30 December 2026 | अनुवाद flow, access secret, HTTPS URL, persistent index |

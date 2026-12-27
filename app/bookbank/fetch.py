@@ -1,4 +1,4 @@
-"""Fetch a public http(s) link for the Book Bank.
+"""Fetch a public http(s) link for the विद्यामित्र book index.
 
 PDF bytes go through the PDF extractor. HTML and plain text become one
 document with source kind `link`. Private, loopback, and link-local
@@ -53,7 +53,7 @@ def fetch_url(url: str) -> Fetched:
                 with client.stream(
                     "GET",
                     current,
-                    headers={"User-Agent": "BookBank/1.0"},
+                    headers={"User-Agent": "Vidyamitra/1.0"},
                 ) as response:
                     if response.status_code in _REDIRECTS:
                         location = response.headers.get("location")

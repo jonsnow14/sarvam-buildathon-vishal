@@ -1,1 +1,1 @@
-"""Book Bank application package."""
+"""विद्यामित्र (vidyāmitra) application package."""

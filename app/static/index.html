@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Book Bank</title>
+  <title>विद्यामित्र (vidyāmitra)</title>
   <style>
     body {
       margin: 2rem auto;
@@ -28,15 +28,20 @@
     input { margin-left: 0.4rem; }
     li { margin: 0.4rem 0; }
     .snippet { color: #d7d7d7; }
+    textarea { width: 100%; box-sizing: border-box; margin-top: 0.3rem; background: #1e1e1e; color: #f2f2f2; border: 1px solid #3a3a3a; font: inherit; }
+    .label { display: inline-block; margin-top: 0.6rem; padding: 0.1rem 0.5rem; border: 1px solid #6a6a6a; border-radius: 0.3rem; }
+    .label.model { border-color: #b08a3a; }
+    blockquote { margin: 0.5rem 0; padding-left: 0.75rem; border-left: 3px solid #6a6a6a; }
+    .answer { white-space: pre-wrap; margin-top: 0.5rem; }
   </style>
 </head>
 <body>
-  <h1>Book Bank</h1>
-  <p class="status">Phase 2. Book Bank can take a text file or a PDF. Situation, Explain, and Translate stay off.</p>
+  <h1>विद्यामित्र (vidyāmitra)</h1>
+  <p class="status">Phase 3. The book index can take a text file, a PDF, or a public link. परिस्थिति answers a dictated situation from the indexed books. व्याख्या and अनुवाद stay off.</p>
 
   <section id="book-bank">
     <fieldset>
-      <legend>Book Bank</legend>
+      <legend>विद्यामित्र</legend>
       <p>Add a PDF copy of a book, a UTF-8 text file, or a public http(s) link. A scanned PDF is read with Document AI. Search returns passages from every indexed source.</p>
       <form id="upload-form">
         <label>Title <input id="book-title" name="title" type="text"></label>
@@ -59,26 +64,39 @@
   </section>
 
   <section id="situation">
-    <fieldset disabled>
-      <legend>Situation</legend>
-      <p>Dictate circumstances, confusion, or doubts.</p>
-      <button type="button">Record</button>
+    <fieldset>
+      <legend>परिस्थिति (paristhiti)</legend>
+      <p>Dictate a day-to-day situation, confusion, or doubt, up to 28 seconds. Check the transcript and edit it before sending. The answer relates your situation to an indexed book and quotes it, so you can read further. If no book is close enough, the answer comes from model knowledge and says so.</p>
+      <button type="button" id="record-start">Record</button>
+      <button type="button" id="record-stop" disabled>Stop</button>
+      <span id="record-status"></span>
+      <label>Or upload a short audio clip <input id="clip-file" type="file" accept="audio/*,.wav,.mp3,.m4a,.ogg,.webm,.flac"></label>
+      <label for="situation-text">Transcript</label>
+      <textarea id="situation-text" rows="4" placeholder="Your dictated words appear here. You can edit them, or type your situation."></textarea>
+      <button type="button" id="situation-send">Find a book for this</button>
+      <p id="situation-message"></p>
+      <div id="situation-result" hidden>
+        <span id="grounding-label" class="label"></span>
+        <div id="situation-answer" class="answer"></div>
+        <h3 id="citations-heading">Citations</h3>
+        <div id="situation-citations"></div>
+      </div>
     </fieldset>
   </section>
 
   <section id="explain">
     <fieldset disabled>
-      <legend>Explain</legend>
+      <legend>व्याख्या (vyākhyā)</legend>
       <p>Cite a passage or upload a page for an explanation.</p>
-      <button type="button">Explain</button>
+      <button type="button">व्याख्या</button>
     </fieldset>
   </section>
 
   <section id="translate">
     <fieldset disabled>
-      <legend>Translate</legend>
+      <legend>अनुवाद (anuvāda)</legend>
       <p>Cite a passage or upload a page and choose a language.</p>
-      <button type="button">Translate</button>
+      <button type="button">अनुवाद</button>
     </fieldset>
   </section>
   <script>
@@ -197,6 +215,197 @@
         snippet.textContent = span.text;
         item.append(heading, snippet);
         results.append(item);
+      }
+    });
+
+
+    const situationMessage = document.querySelector("#situation-message");
+    const recordStart = document.querySelector("#record-start");
+    const recordStop = document.querySelector("#record-stop");
+    const recordStatus = document.querySelector("#record-status");
+    const situationText = document.querySelector("#situation-text");
+    const MAX_RECORD_MS = 28000;
+    let speakerLanguage = "";
+    let audioContext = null;
+    let mediaStream = null;
+    let recorderNode = null;
+    let recordedChunks = [];
+    let recordTimer = null;
+
+    function situationError(payload) {
+      situationMessage.textContent = payload && payload.error && payload.error.message
+        ? payload.error.message
+        : "The request failed.";
+    }
+
+    function encodeWav(chunks, inputRate) {
+      let length = 0;
+      for (const chunk of chunks) length += chunk.length;
+      const merged = new Float32Array(length);
+      let offset = 0;
+      for (const chunk of chunks) { merged.set(chunk, offset); offset += chunk.length; }
+      const ratio = inputRate / 16000;
+      const outLength = Math.floor(merged.length / ratio);
+      const out = new Int16Array(outLength);
+      for (let i = 0; i < outLength; i++) {
+        const start = Math.floor(i * ratio);
+        const end = Math.min(merged.length, Math.max(start + 1, Math.floor((i + 1) * ratio)));
+        let sum = 0;
+        for (let j = start; j < end; j++) sum += merged[j];
+        const sample = Math.max(-1, Math.min(1, sum / (end - start)));
+        out[i] = sample < 0 ? sample * 0x8000 : sample * 0x7fff;
+      }
+      const buffer = new ArrayBuffer(44 + out.length * 2);
+      const view = new DataView(buffer);
+      const writeText = (at, text) => { for (let i = 0; i < text.length; i++) view.setUint8(at + i, text.charCodeAt(i)); };
+      writeText(0, "RIFF");
+      view.setUint32(4, 36 + out.length * 2, true);
+      writeText(8, "WAVE");
+      writeText(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, 16000, true);
+      view.setUint32(28, 32000, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeText(36, "data");
+      view.setUint32(40, out.length * 2, true);
+      for (let i = 0; i < out.length; i++) view.setInt16(44 + i * 2, out[i], true);
+      return new Blob([buffer], { type: "audio/wav" });
+    }
+
+    async function sendClip(blob, filename) {
+      situationMessage.textContent = "Transcribing…";
+      const body = new FormData();
+      body.append("file", blob, filename);
+      const response = await fetch("/api/dictate", { method: "POST", body });
+      const payload = await response.json();
+      if (!response.ok) {
+        situationError(payload);
+        recordStatus.textContent = "";
+        return;
+      }
+      situationText.value = payload.text;
+      speakerLanguage = payload.language_code || "";
+      situationMessage.textContent = payload.degraded
+        ? "Transcript ready, but Dictate could not finish it (" + payload.degraded + "). Check it before sending."
+        : "Transcript ready. Edit it if needed, then send.";
+      recordStatus.textContent = "";
+      situationText.focus();
+    }
+
+    async function stopRecording() {
+      if (!recorderNode) return;
+      clearTimeout(recordTimer);
+      const node = recorderNode;
+      recorderNode = null;
+      node.disconnect();
+      const rate = audioContext.sampleRate;
+      mediaStream.getTracks().forEach((track) => track.stop());
+      await audioContext.close();
+      recordStart.disabled = false;
+      recordStop.disabled = true;
+      const blob = encodeWav(recordedChunks, rate);
+      recordedChunks = [];
+      await sendClip(blob, "situation.wav");
+    }
+
+    recordStart.addEventListener("click", async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        situationMessage.textContent = "This browser cannot record. Upload a clip or type your situation.";
+        return;
+      }
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch (error) {
+        situationMessage.textContent = "The microphone is not available. Upload a clip or type your situation.";
+        return;
+      }
+      audioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const source = audioContext.createMediaStreamSource(mediaStream);
+      recorderNode = audioContext.createScriptProcessor(4096, 1, 1);
+      recordedChunks = [];
+      recorderNode.onaudioprocess = (event) => {
+        recordedChunks.push(new Float32Array(event.inputBuffer.getChannelData(0)));
+      };
+      const mute = audioContext.createGain();
+      mute.gain.value = 0;
+      source.connect(recorderNode);
+      recorderNode.connect(mute);
+      mute.connect(audioContext.destination);
+      recordStart.disabled = true;
+      recordStop.disabled = false;
+      recordStatus.textContent = "Recording… stops by itself at 28 seconds.";
+      situationMessage.textContent = "";
+      recordTimer = setTimeout(stopRecording, MAX_RECORD_MS);
+    });
+
+    recordStop.addEventListener("click", stopRecording);
+
+    document.querySelector("#clip-file").addEventListener("change", async (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      speakerLanguage = "";
+      await sendClip(file, file.name);
+      event.target.value = "";
+    });
+
+    situationText.addEventListener("input", () => { speakerLanguage = ""; });
+
+    document.querySelector("#situation-send").addEventListener("click", async () => {
+      const text = situationText.value.trim();
+      if (!text) {
+        situationMessage.textContent = "Record, upload, or type a situation first.";
+        return;
+      }
+      situationMessage.textContent = "Looking through the books…";
+      const response = await fetch("/api/flows/situation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, language: speakerLanguage })
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        situationError(payload);
+        return;
+      }
+      situationMessage.textContent = "";
+      const result = document.querySelector("#situation-result");
+      const label = document.querySelector("#grounding-label");
+      result.hidden = false;
+      label.textContent = payload.grounding === "model_knowledge"
+        ? "Model knowledge — not from the book index"
+        : "From the book index";
+      label.className = payload.grounding === "model_knowledge" ? "label model" : "label";
+      document.querySelector("#situation-answer").textContent = payload.answer;
+      const citations = document.querySelector("#situation-citations");
+      const heading = document.querySelector("#citations-heading");
+      citations.replaceChildren();
+      if (payload.grounding === "model_knowledge") {
+        heading.hidden = true;
+        return;
+      }
+      heading.hidden = false;
+      if (payload.citations.length === 0) {
+        const note = document.createElement("p");
+        note.textContent = "No quote matched the retrieved passages word for word. These passages were retrieved:";
+        citations.append(note);
+        for (const span of payload.retrieved) {
+          const item = document.createElement("div");
+          item.textContent = span.title + ", page " + span.page;
+          citations.append(item);
+        }
+        return;
+      }
+      for (const citation of payload.citations) {
+        const quote = document.createElement("blockquote");
+        const words = document.createElement("div");
+        words.textContent = "“" + citation.quote + "”";
+        const source = document.createElement("cite");
+        source.textContent = citation.title + ", page " + citation.page;
+        quote.append(words, source);
+        citations.append(quote);
       }
     });
 
