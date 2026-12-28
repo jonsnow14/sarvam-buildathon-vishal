@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 CHAT_MODEL = "sarvam-105b"
 EMBED_MODEL = "embeddinggemma-2"
 TRANSLATE_MODEL = "sarvam-translate:v1"
+TTS_MODEL = "bulbul:v4-pro"
 
 _MISSING_KEY = (
     "SARVAM_API_KEY is required. Set it in the environment. "

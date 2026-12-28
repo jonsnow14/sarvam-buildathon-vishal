@@ -84,3 +84,30 @@ Verification of this update:
 Limits: HEIC conversion depends on browser support; Chrome on desktop generally cannot decode HEIC. Very tall screenshots are reduced to 2,400 pixels on their longest side, which can make small text harder to read. Testing used browser emulation, not a physical phone camera.
 
 No commit and no push.
+
+## Translated audio
+
+Added 28 December 2026. अनुवाद now completes the flow: pasted text, or a photo, screenshot, or one-page PDF read by Sarvam Vision (`sarvam-vision-v1`) → Sarvam Translate (`sarvam-translate:v1`) → Sarvam beta text to speech (`bulbul:v4-pro`). The audio uses the target language returned by the translation.
+
+Audio route: `POST /api/flows/translate/speech` takes JSON `text` (the translated text), `language_code`, and an optional `speaker`. It returns JSON with `available`, base64 `audio`, `mime_type` (`audio/wav`), `language_code`, `model`, `speaker`, `chunks`, and `duration_seconds`. For a translation language without audio support, it returns `available: false` and a `message`. `GET /api/flows/translate/speech/voices` lists the available voices by language. Both routes require the access secret when one is configured.
+
+The page starts audio generation automatically after translation and after **Retranslate**. The text appears immediately, and the audio area shows **Generating audio…**. The result is an HTML5 audio player and a **Download audio** link. Each language has a default voice, and the user can choose another voice to regenerate the audio. If generation fails, **Retry audio** repeats only the audio request. Clearing the result or starting another translation aborts the browser's pending audio request and discards stale responses. The audio is labeled as an AI-generated voice.
+
+Audio languages are Hindi (`hi-IN`), English (`en-IN`), Bengali (`bn-IN`), Tamil (`ta-IN`), Telugu (`te-IN`), Gujarati (`gu-IN`), Kannada (`kn-IN`), Malayalam (`ml-IN`), Marathi (`mr-IN`), Punjabi (`pa-IN`), and Odia (`od-IN`). Defaults are `shruti_hi_edtech`, `payal_en_edtech`, `roopa_bn_conversational`, `gokul_ta_narration`, `kavitha_te_narration`, `pooja_gu_conversational`, `suchitra_kn_narration`, `payal_en_edtech` (Malayalam), `mrunal_mr_narration`, `harpreet_pa_narration`, and `payal_en_edtech` (Odia). For the other 12 translation languages, the text remains available and the audio area explains that audio is not available yet.
+
+Decisions:
+- **Direct REST calls.** The project pins `sarvamai==0.1.52`, which does not list `bulbul:v4-pro`. The beta documentation requires the alpha SDK `0.1.54a1`. Calling the documented HTTP endpoint avoids changing dependencies.
+- **WAV output.** WAV is the REST default and can be joined losslessly with the Python standard library. The REST API is used rather than HTTP streaming, which Sarvam enables separately.
+- **500-character pieces.** This is the model's limit per request. The existing translation splitter prefers paragraph, line, and sentence boundaries. Pieces are sent sequentially with the same voice. The audio endpoint accepts up to 32,000 characters because a translation can be longer than its 8,000-character source.
+- **Explicit voices.** If no speaker is sent, Pro uses an English voice for every language. The app always sends a speaker.
+- **No added emotion tags.** The audio reads the translation as returned.
+- **Limited retry.** A 429 or 503 is retried once when the requested delay is at most five seconds. Other failures are shown to the user with a retry button. There is no fallback to another TTS model.
+
+Limitations: Bulbul v4 Pro is a limited-access beta model. Long translations take longer because each piece is generated in sequence, and WAV files are larger than compressed audio. If the browser aborts a request, the server may still finish the Sarvam calls already started.
+
+Verification of translated audio:
+- Full offline test suite: 188 passed, including the speech tests in `tests/test_tts.py`.
+- Live English to Hindi, Hindi to English, and a PNG screenshot through Sarvam Vision to Hindi all returned valid WAV audio. A two-piece Hindi passage was joined into one WAV file.
+- Headless Chrome at 1280 and 390 pixels, with mocked API responses: loading state, playback, download, voice selection, retranslation, retry, unsupported language, image upload, and clearing during generation worked without JavaScript errors or horizontal overflow.
+
+In one live test, a long passage consisting of the same sentence repeated many times produced unusually long audio. The beta model can occasionally produce unexpected speech.

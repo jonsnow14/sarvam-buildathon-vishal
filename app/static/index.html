@@ -377,6 +377,45 @@
       .translate-preview button { justify-self: start; align-self: start; }
     }
 
+    .translation-audio {
+      margin-top: 1.25rem;
+      padding-top: 1rem;
+      border-top: 1px solid #bbb;
+      min-width: 0;
+    }
+    .translation-audio h4 { margin: 0 0 .5rem; font-size: 1.05rem; }
+    .translation-audio p { margin: .5rem 0; }
+    .translation-audio p:empty { display: none; }
+    .translation-audio label { margin-top: .5rem; }
+    .translation-audio audio { display: block; width: 100%; max-width: 100%; margin: .75rem 0; }
+    .translation-audio-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .6rem;
+      margin-top: .25rem;
+      align-items: center;
+    }
+    #translate-audio-play, #translate-audio-download, #translate-audio-retry {
+      display: inline-block;
+      margin: 0;
+      padding: .55rem 1rem;
+      border: 1px solid var(--button-color);
+      border-radius: 0;
+      background: var(--button-color);
+      color: #fff;
+      font: inherit;
+      font-size: .95rem;
+      line-height: 1.4;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    #translate-audio-retry { margin-top: .25rem; }
+    #translate-audio-play:hover:not(:disabled), #translate-audio-download:hover, #translate-audio-retry:hover:not(:disabled) {
+      background: var(--button-color);
+      color: #fff;
+      outline: 2px solid var(--button-color);
+      outline-offset: 3px;
+    }
     :root { --button-color: #1e3a5f; }
     .hub-link, .hub-link.center-link,
     .hub-link:hover, .hub-link.center-link:hover,
@@ -437,9 +476,9 @@
       <div class="hub-item right">
         <a class="hub-link" href="#/translate" aria-describedby="tip-translate">
           <span lang="hi">अनुवाद</span><small>anuvāda · Translation</small>
-          <span class="mobile-description">Translate a passage or a page photo.</span>
+          <span class="mobile-description">Translate a passage or a page photo, and listen to the translation.</span>
         </a>
-        <div class="popup" id="tip-translate" role="tooltip"><strong>अनुवाद — Translation</strong>Paste a passage or upload a photo of one page. Translate it into English or one of 22 Indian languages and compare it with the original.</div>
+        <div class="popup" id="tip-translate" role="tooltip"><strong>अनुवाद — Translation</strong>Paste a passage or upload a photo of one page. Translate it into English or one of 22 Indian languages, compare it with the original, and listen to or download the translation as audio in supported languages.</div>
       </div>
       <div class="hub-item bottom">
         <a class="hub-link" href="#/explain" aria-describedby="tip-explain">
@@ -533,7 +572,7 @@
   <section id="translate" class="feature" hidden>
     <fieldset>
       <legend>अनुवाद (anuvāda)</legend>
-      <p>Paste a passage of up to 8,000 characters, or add one page by taking a photo, uploading an image or PDF, or pasting a screenshot. Sarvam Vision extracts the text from images, and Sarvam Translate translates it into the language you choose. Translation uses only the text you supply and does not search the book index.</p>
+      <p>Paste a passage of up to 8,000 characters, or add one page by taking a photo, uploading an image or PDF, or pasting a screenshot. Sarvam Vision extracts the text from images, Sarvam Translate translates it into the language you choose, and Sarvam Text to Speech creates audio of the translation in supported languages. Translation uses only the text you supply and does not search the book index.</p>
       <form id="translate-form">
         <label for="translate-text">Passage</label>
         <textarea id="translate-text" rows="5" placeholder="Paste the passage to translate."></textarea>
@@ -591,6 +630,23 @@
           <div class="translation-column">
             <h3 id="translate-target-heading">Translation</h3>
             <div id="translate-output" class="answer" dir="auto"></div>
+            <div id="translate-audio-panel" class="translation-audio" hidden>
+              <h4>Listen to the translation</h4>
+              <div id="translate-voice-field" hidden>
+                <label for="translate-voice">Voice</label>
+                <select id="translate-voice"></select>
+              </div>
+              <p id="translate-audio-status" role="status" aria-live="polite"></p>
+              <div id="translate-audio-result" hidden>
+                <audio id="translate-audio" controls preload="metadata" aria-label="Audio of the translation"></audio>
+                <div class="translation-audio-actions">
+                  <button type="button" id="translate-audio-play">Listen to audio</button>
+                  <a id="translate-audio-download" class="audio-download" download>Download audio</a>
+                </div>
+                <p class="snippet">This audio is an AI-generated voice.</p>
+              </div>
+              <button type="button" id="translate-audio-retry" hidden>Retry audio</button>
+            </div>
           </div>
         </div>
         <div class="translation-actions">
@@ -610,7 +666,7 @@
       <li><strong>Lead readers back to books.</strong> Verified quotations include the book title and page so you can find the passage and continue reading.</li>
       <li><strong>Make the source of an answer clear.</strong> An answer from the book index is distinguished from one based on the model's own knowledge.</li>
       <li><strong>Let the reader control the input.</strong> You can review and edit a dictated transcript before sending it, and a real-life example is added to an explanation only when you ask for one.</li>
-      <li><strong>Support reading across languages.</strong> Situation answers use the speaker's language. अनुवाद translates a supplied passage into the language you choose.</li>
+      <li><strong>Support reading across languages.</strong> Situation answers use the speaker's language. अनुवाद translates a supplied passage into the language you choose and offers the translation as audio in supported languages.</li>
     </ul>
 
     <h2>How it works</h2>
@@ -635,7 +691,7 @@
     <p>Paste a passage or upload one page as a JPEG, PNG, TIFF, or one-page PDF. Sarvam Document AI reads an uploaded page and shows the extracted text. <code>sarvam-105b</code> explains only the text you supplied. After the explanation appears, you can press <strong>Create a real-life example</strong> to request an example in a separate step.</p>
 
     <h3>4. Read a passage in another language — अनुवाद (anuvāda)</h3>
-    <p>Paste a passage, take a photo, upload an image or one-page PDF, or paste or drop a screenshot, and choose a target language. Sarvam Vision (<code>sarvam-vision-v1</code>) reads an uploaded page through Document AI, and you can correct the extracted text before translating it again. The app detects the source language, or you can select it yourself. <code>sarvam-translate:v1</code> translates the passage into English or one of 22 Indian languages. Long passages are translated in parts, and the page shows the source text beside the translation.</p>
+    <p>Paste a passage, take a photo, upload an image or one-page PDF, or paste or drop a screenshot, and choose a target language. Sarvam Vision (<code>sarvam-vision-v1</code>) reads an uploaded page through Document AI, and you can correct the extracted text before translating it again. The app detects the source language, or you can select it yourself. <code>sarvam-translate:v1</code> translates the passage into English or one of 22 Indian languages. Long passages are translated in parts, and the page shows the source text beside the translation. Once the translation appears, Sarvam Text to Speech (<code>bulbul:v4-pro</code>, beta) automatically creates AI-generated audio in the same language. You can play it, choose another voice, or download it. Audio supports English, Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi, and Odia. For the other translation languages, the text translation remains available.</p>
     <p>व्याख्या and अनुवाद use only the passage you supply. They do not search the book index. Translating whole documents is outside the scope of this app.</p>
 
     <h2>Access and storage</h2>
@@ -1098,7 +1154,170 @@
       return (bytes / 1000000).toFixed(1) + " MB";
     }
 
+    const translationAudio = document.querySelector("#translate-audio");
+    const translationAudioPanel = document.querySelector("#translate-audio-panel");
+    const translationAudioStatus = document.querySelector("#translate-audio-status");
+    const translationAudioResult = document.querySelector("#translate-audio-result");
+    const translationAudioPlay = document.querySelector("#translate-audio-play");
+    const translationAudioDownload = document.querySelector("#translate-audio-download");
+    const translationAudioRetry = document.querySelector("#translate-audio-retry");
+    const translationVoiceField = document.querySelector("#translate-voice-field");
+    const translationVoice = document.querySelector("#translate-voice");
+    let translationAudioVersion = 0;
+    let translationAudioController = null;
+    let translationAudioUrl = "";
+    let currentTranslationAudio = null;
+
+    function resetTranslationAudioOutput() {
+      translationAudioVersion += 1;
+      if (translationAudioController) translationAudioController.abort();
+      translationAudioController = null;
+      translationAudio.pause();
+      translationAudio.removeAttribute("src");
+      translationAudio.load();
+      if (translationAudioUrl) URL.revokeObjectURL(translationAudioUrl);
+      translationAudioUrl = "";
+      translationAudioPlay.textContent = "Listen to audio";
+      translationAudioDownload.removeAttribute("href");
+      translationAudioResult.hidden = true;
+      translationAudioRetry.hidden = true;
+      translationAudioStatus.textContent = "";
+    }
+
+    function clearTranslationAudio() {
+      resetTranslationAudioOutput();
+      currentTranslationAudio = null;
+      translationAudioPanel.hidden = true;
+      translationVoiceField.hidden = true;
+      translationVoice.replaceChildren();
+    }
+
+    async function loadTranslationVoices(current, language) {
+      try {
+        const response = await apiFetch("/api/flows/translate/speech/voices");
+        if (!response.ok) return;
+        const payload = await response.json();
+        if (current !== currentTranslationAudio) return;
+        const voices = payload.languages && payload.languages[language];
+        if (!voices || !voices.length) return;
+        translationVoice.replaceChildren();
+        voices.forEach((voice, index) => {
+          const option = document.createElement("option");
+          option.value = voice.id;
+          option.textContent = voice.name + (index === 0 ? " (default)" : "");
+          translationVoice.appendChild(option);
+        });
+        translationVoiceField.hidden = false;
+      } catch (_error) {
+        // The default voice still works if the optional voice list cannot be loaded.
+      }
+    }
+
+    async function generateTranslationAudio() {
+      if (!currentTranslationAudio) return;
+      const current = currentTranslationAudio;
+      resetTranslationAudioOutput();
+      const version = translationAudioVersion;
+      const controller = new AbortController();
+      translationAudioController = controller;
+      translationAudioPanel.hidden = false;
+      translationAudioStatus.textContent = "Generating audio…";
+      try {
+        const body = { text: current.text, language_code: current.language };
+        if (current.speaker) body.speaker = current.speaker;
+        const response = await apiFetch("/api/flows/translate/speech", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+          signal: controller.signal
+        });
+        let payload = null;
+        try {
+          payload = await response.json();
+        } catch (error) {
+          if (controller.signal.aborted) throw error;
+        }
+        if (version !== translationAudioVersion) return;
+        if (!response.ok) {
+          const detail = payload && payload.error && payload.error.message;
+          throw new Error(detail || "Could not generate audio.");
+        }
+        if (payload && payload.available === false) {
+          translationVoiceField.hidden = true;
+          translationAudioStatus.textContent = payload.message ||
+            "Audio is not available for this language yet. You can still read and copy the translation.";
+          return;
+        }
+        if (!payload || !payload.audio || payload.mime_type !== "audio/wav") {
+          throw new Error("The audio service returned invalid audio.");
+        }
+        const binary = atob(payload.audio);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+        translationAudioUrl = URL.createObjectURL(new Blob([bytes], { type: payload.mime_type }));
+        translationAudio.src = translationAudioUrl;
+        translationAudioDownload.href = translationAudioUrl;
+        translationAudioDownload.download = "vidyamitra-translation-" + current.language + ".wav";
+        translationAudioResult.hidden = false;
+        translationAudioStatus.textContent = "";
+      } catch (error) {
+        if (version !== translationAudioVersion || controller.signal.aborted) return;
+        const detail = error && error.message && !(error instanceof TypeError)
+          ? error.message
+          : "Could not generate audio. Check your connection.";
+        translationAudioStatus.textContent = detail + " The text translation is still available.";
+        translationAudioRetry.hidden = false;
+      } finally {
+        if (version === translationAudioVersion) translationAudioController = null;
+      }
+    }
+
+    function startTranslationAudio(payload) {
+      currentTranslationAudio = {
+        text: payload.translation,
+        language: payload.target_language_code,
+        speaker: ""
+      };
+      void generateTranslationAudio();
+      // Loading the voice list is independent and must not delay audio generation.
+      void loadTranslationVoices(currentTranslationAudio, payload.target_language_code);
+    }
+
+    translationAudioPlay.addEventListener("click", () => {
+      if (!translationAudioUrl) return;
+      if (translationAudio.paused) {
+        const playPromise = translationAudio.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+          playPromise.catch(() => {
+            translationAudioPlay.textContent = "Listen to audio";
+            translationAudioStatus.textContent = "Could not play the audio in this browser. Try Download audio.";
+          });
+        }
+      } else {
+        translationAudio.pause();
+      }
+    });
+    translationAudio.addEventListener("play", () => { translationAudioPlay.textContent = "Pause audio"; });
+    translationAudio.addEventListener("pause", () => { translationAudioPlay.textContent = "Listen to audio"; });
+    translationAudio.addEventListener("ended", () => { translationAudioPlay.textContent = "Listen to audio"; });
+    translationAudioRetry.addEventListener("click", () => { void generateTranslationAudio(); });
+    translationVoice.addEventListener("change", () => {
+      if (!currentTranslationAudio) return;
+      currentTranslationAudio.speaker = translationVoice.value;
+      void generateTranslationAudio();
+    });
+    translationAudio.addEventListener("error", () => {
+      if (!translationAudioUrl) return;
+      translationAudioResult.hidden = true;
+      translationAudioStatus.textContent = "Could not play the audio. The text translation is still available.";
+      translationAudioRetry.hidden = false;
+    });
+    window.addEventListener("hashchange", () => {
+      if (window.location.hash !== "#/translate") translationAudio.pause();
+    });
+
     function clearTranslationResult() {
+      clearTranslationAudio();
       translateResult.hidden = true;
       document.querySelector("#translate-original").textContent = "";
       document.querySelector("#translate-original").hidden = false;
@@ -1487,6 +1706,7 @@
         translateEdit.textContent = file ? "Edit extracted text" : "Edit source text";
         translateResult.hidden = false;
         translateMessage.textContent = "";
+        startTranslationAudio(payload);
       } catch (_error) {
         translateMessage.textContent = "Could not complete the translation. Check your connection and try again.";
       } finally {
