@@ -290,4 +290,4 @@ def test_page_enables_explain_and_hides_example_until_explained(tmp_path):
     assert "Create a real-life example" in region
     assert "/api/flows/explain" in body
     translate = body.split('id="translate"', 1)[1].split("</section>", 1)[0]
-    assert "<fieldset disabled>" in translate
+    assert "<fieldset disabled>" not in translate

@@ -3,7 +3,7 @@
 Phase 1 serves health and the page. Phase 2 adds the book-index routes.
 Phase 3 adds dictation and the परिस्थिति answer. Phase 4 adds व्याख्या:
 an explanation of a supplied passage or page, and a separate example action.
-अनुवाद stays disabled on the page.
+Phase 5 adds अनुवाद: a translation of a supplied passage or page.
 """
 
 from pathlib import Path
@@ -23,6 +23,8 @@ from app.services.explain_routes import register_explain
 from app.services.image_text import PageReader
 from app.services.routes import register_situation
 from app.services.situation import SarvamGenerator, SituationFlow
+from app.services.translate import SarvamTranslator, TranslateFlow
+from app.services.translate_routes import register_translate
 from app.settings import Settings, get_settings
 
 STATIC_PAGE = Path(__file__).resolve().parent / "static" / "index.html"
@@ -36,6 +38,7 @@ def create_app(
     dictator=None,
     generator=None,
     page_reader=None,
+    translator=None,
 ) -> FastAPI:
     resolved = settings if settings is not None else get_settings()
     app = FastAPI(title="विद्यामित्र (vidyāmitra)")
@@ -49,13 +52,18 @@ def create_app(
     )
     chat = generator if generator is not None else SarvamGenerator(app.state.sarvam, resolved.chat_model)
     app.state.explanations = ExplanationStore()
+    reader = page_reader if page_reader is not None else PageReader(app.state.sarvam)
     app.state.explain = ExplainFlow(
         chat,
         app.state.explanations,
-        page_reader if page_reader is not None else PageReader(app.state.sarvam),
+        reader,
         resolved.chat_model,
     )
     app.state.example = ExampleFlow(chat, app.state.explanations, resolved.chat_model)
+    app.state.translate = TranslateFlow(
+        translator if translator is not None else SarvamTranslator(app.state.sarvam),
+        reader,
+    )
     app.state.situation = SituationFlow(
         app.state.bookbank,
         chat,
@@ -69,6 +77,7 @@ def create_app(
         app.state.situation,
     )
     register_explain(app, resolved, app.state.explain, app.state.example)
+    register_translate(app, resolved, app.state.translate)
 
     @app.get("/access-config")
     def access_config() -> dict[str, bool]:

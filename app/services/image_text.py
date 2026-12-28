@@ -77,6 +77,22 @@ def check_page_file(data: bytes) -> tuple[str, str, str]:
     if len(data) > MAX_IMAGE_BYTES:
         raise BookBankError("file_too_large", "The page file is larger than 20 MB.", 400)
     kind = detect_kind(data)
+    if not kind and len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        raise BookBankError(
+            "unsupported_type",
+            "Sarvam Vision does not accept WebP directly. Convert the image to PNG or JPEG, "
+            "or upload it through the अनुवाद page, which converts WebP automatically.",
+            400,
+        )
+    if not kind and len(data) >= 12 and data[4:8] == b"ftyp" and data[8:12] in (
+        b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"mif1", b"msf1"
+    ):
+        raise BookBankError(
+            "unsupported_type",
+            "Convert this HEIC photo to JPEG or PNG before uploading it directly. "
+            "The अनुवाद page converts HEIC when your browser can open it.",
+            400,
+        )
     if not kind:
         raise BookBankError(
             "unsupported_type",

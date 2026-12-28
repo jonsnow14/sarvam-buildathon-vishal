@@ -129,6 +129,8 @@ The translation path works, and the product is on a live URL. Translation uses t
 
 **Done when:** a passage translates on the live URL, a situation still retrieves from the persisted index, and the Sarvam key is not in the page or the repo.
 
+Status on 28 December 2026: the अनुवाद flow is implemented and verified locally. These translation changes have not been deployed. See [docs/phase-5.md](phase-5.md).
+
 ## Schedule
 
 | Phase | Date | Ships |
