@@ -22,6 +22,8 @@ from app.services.explain import ExplainFlow, ExplanationStore
 from app.services.explain_routes import register_explain
 from app.services.image_text import PageReader
 from app.services.routes import register_situation
+from app.services.speech import SarvamSpeech
+from app.services.speech_routes import register_speech
 from app.services.situation import SarvamGenerator, SituationFlow
 from app.services.translate import SarvamTranslator, TranslateFlow
 from app.services.translate_routes import register_translate
@@ -39,6 +41,7 @@ def create_app(
     generator=None,
     page_reader=None,
     translator=None,
+    speech=None,
 ) -> FastAPI:
     resolved = settings if settings is not None else get_settings()
     app = FastAPI(title="विद्यामित्र (vidyāmitra)")
@@ -78,6 +81,8 @@ def create_app(
     )
     register_explain(app, resolved, app.state.explain, app.state.example)
     register_translate(app, resolved, app.state.translate)
+    app.state.speech = speech if speech is not None else SarvamSpeech(resolved.api_subscription_key)
+    register_speech(app, resolved, app.state.speech)
 
     @app.get("/access-config")
     def access_config() -> dict[str, bool]:

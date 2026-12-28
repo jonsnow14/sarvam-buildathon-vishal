@@ -26,11 +26,11 @@ One Python process serves the app. The home page places विद्यामि
 | विद्यामित्र | A `.txt` file, a PDF, or a public link | The index stores passages. Search returns matching spans. |
 | परिस्थिति (paristhiti) | Dictated circumstances, confusion, or doubts | `sarvam-105b`, using retrieved passages, or labeled model knowledge when nothing is close |
 | व्याख्या (vyākhyā) | A pasted passage or a photo of one page | `sarvam-105b`. A real-life example is a second call, and only if the user asks. |
-| अनुवाद (anuvāda) | A pasted passage or a page photo, plus a target language | `sarvam-translate:v1` |
+| अनुवाद (anuvāda) | A pasted passage or a page photo, plus a target language | `sarvam-translate:v1`, then `bulbul:v4-pro` for audio |
 
 परिस्थिति is the only flow that searches the book index. व्याख्या and अनुवाद do not.
 
-Phases 1 to 4 are on `dev`, and the phase 5 translation flow is implemented locally. The page can upload, list, delete, and search books. परिस्थिति (paristhiti) records or accepts a short clip, shows an editable transcript, and answers from the indexed books with verified quotes, or labels the answer as model knowledge. व्याख्या (vyākhyā) explains a pasted passage or a photo of one page, and creates a real-life example only when asked. अनुवाद (anuvāda) translates a pasted passage or a photo of one page into English or one of 22 Indian languages.
+Phases 1 to 4 are on `dev`, and the phase 5 translation flow is implemented locally. The page can upload, list, delete, and search books. परिस्थिति (paristhiti) records or accepts a short clip, shows an editable transcript, and answers from the indexed books with verified quotes, or labels the answer as model knowledge. व्याख्या (vyākhyā) explains a pasted passage or a photo of one page, and creates a real-life example only when asked. अनुवाद (anuvāda) translates a pasted passage or a photo of one page into English or one of 22 Indian languages, and creates audio of the translation in supported languages.
 
 In परिस्थिति, press **Record** and speak for up to 28 seconds, or upload a short audio clip. The transcript appears in a box you can edit. Press **Find a book for this**. The answer shows a grounding label, **From the book index** or **Model knowledge**, and each verified quote with its book title and page.
 
@@ -71,6 +71,8 @@ Phase 4 routes: `POST /api/flows/explain` takes JSON `text` for a pasted passage
 
 Phase 5 route: `POST /api/flows/translate` takes JSON `text` for a pasted passage, or multipart form data with one page `file`. Both require `target_language_code`. Optional `source_language_code` may be omitted or set to `auto` to detect the language. The response contains `passage`, `translation`, `source`, `source_language_code`, `target_language_code`, `source_language`, `target_language`, `source_detected`, `chunks`, `model`, and `ocr_model` (`sarvam-vision-v1` for an uploaded page, otherwise null). See [docs/phase-5.md](docs/phase-5.md).
 
+Audio route: `POST /api/flows/translate/speech` takes JSON `text` (the translated text), `language_code`, and an optional `speaker`. It returns JSON with `available`, base64 `audio`, `mime_type` (`audio/wav`), `language_code`, `model`, `speaker`, `chunks`, and `duration_seconds`. For a translation language without audio support, it returns `available: false` and a `message`. `GET /api/flows/translate/speech/voices` lists the available voices by language. Both routes require the access secret when one is configured. After every translation or retranslation, the page displays the text immediately and then generates audio with Sarvam's beta `bulbul:v4-pro`. The user can play or download the WAV audio and optionally choose another voice. Audio supports English, Hindi, Bengali, Tamil, Telugu, Gujarati, Kannada, Malayalam, Marathi, Punjabi, and Odia; the other translation languages still return text.
+
 Full design, modules, and routes: [docs/architecture.md](docs/architecture.md).
 
 ## Sarvam models
@@ -84,6 +86,7 @@ Each function uses one named Sarvam model. The key stays on the server. All of t
 | `sarvam-105b` | Writes the परिस्थिति answer from retrieved passages, or from its own knowledge when nothing in the index is close enough. व्याख्या is one call on a passage the user supplies. A real-life example is a second call, and only after the user asks. परिस्थिति calls it through `POST /v2/chat/completions` with reasoning effort `none`. व्याख्या uses the same call with reasoning effort `none`. The conversations model is not used. | Implemented for परिस्थिति and व्याख्या |
 | `dictate-v1-2026-11-05` | Transcribes the परिस्थिति recording through `POST /v2/dictate`. Clips stay within 30 seconds. The user can edit the transcript before it is searched. | Implemented |
 | `sarvam-translate:v1` | अनुवाद of the passage the user supplies, in the language they pick. Formal mode. व्याख्या and अनुवाद do not search the book index, and अनुवाद does not call `sarvam-105b`. | Implemented |
+| `bulbul:v4-pro` | Beta text to speech. Reads the अनुवाद translation aloud in the selected language, in pieces of at most 500 characters. | Implemented locally |
 
 ## Deployment
 

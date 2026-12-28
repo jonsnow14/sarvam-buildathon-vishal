@@ -20,7 +20,7 @@ Phase 3 adds `app/services/`. `POST /api/dictate` sends a clip of at most 30 sec
 
 Phase 4 adds `app/services/image_text.py`, `app/services/explain.py`, `app/services/example.py`, and `app/services/explain_routes.py`. `POST /api/flows/explain` takes a pasted passage as JSON `text`, or one page as multipart `file`. A page is a JPEG, PNG, TIFF, or one-page PDF, checked by its bytes. A multi-page PDF or TIFF is rejected before Document AI is called. The page is read by `PageReader`, which runs Document AI Parse with `sarvam-vision-v1`, JSON blocks in reading order, and drops page furniture. A one-page PDF goes to Document AI as well, even when it has a text layer. One `sarvam-105b` call explains the passage, with the passage fenced in `<passage>` as quoted text. The prompt forbids a real-life example. If the model writes one anyway, an example heading and the lines under it, or a sentence that introduces an example, are removed before the explanation is stored. The record holds the passage, explanation, language, source, and created time, in memory, at most 50, oldest dropped. The response returns `explanation_id` and has no example field. `POST /api/flows/explain/{id}/example` loads that record and makes a second `sarvam-105b` call with the passage and the explanation. An unknown id returns 404. Neither route touches the book index. The व्याख्या region is enabled, and **Create a real-life example** is hidden until an explanation returns. अनुवाद stays disabled. The implementation note is `docs/phase-4.md`. `.env`, `.venv/`, and `data/` stay untracked. The records of why each phase is shaped this way are `docs/phase-1.md` and `docs/phase-2.md`.
 
-Phase 5 adds `app/services/translate.py` and `app/services/translate_routes.py`. `POST /api/flows/translate` takes a pasted passage as JSON `text`, or one page as multipart `file`, with a required `target_language_code` and an optional `source_language_code`. It shares the व्याख्या `PageReader`. `sarvam-translate:v1` translates the passage in formal mode, in pieces of at most 1,800 characters. The अनुवाद region is enabled and shows the source beside the translation. The implementation note is `docs/phase-5.md`.
+Phase 5 adds `app/services/translate.py` and `app/services/translate_routes.py`. `POST /api/flows/translate` takes a pasted passage as JSON `text`, or one page as multipart `file`, with a required `target_language_code` and an optional `source_language_code`. It shares the व्याख्या `PageReader`. `sarvam-translate:v1` translates the passage in formal mode, in pieces of at most 1,800 characters. The अनुवाद region is enabled and shows the source beside the translation. `app/services/speech.py` and `app/services/speech_routes.py` add audio for the translation with `bulbul:v4-pro`. The implementation note is `docs/phase-5.md`.
 
 ## Product
 
@@ -31,7 +31,7 @@ Phase 5 adds `app/services/translate.py` and `app/services/translate_routes.py`.
 | परिस्थिति (paristhiti) | Dictated circumstances, confusion, or doubts | Sarvam Dictate | `sarvam-105b` | RAG retrieval |
 | व्याख्या (vyākhyā) | Pasted citation, or a photo of the page | Document AI when the input is an image | `sarvam-105b` | The user supplies the passage |
 | Example | A request after an explanation | The stored explanation | `sarvam-105b`, second call | The stored passage and explanation |
-| अनुवाद (anuvāda) | Pasted passage or a page image, plus a target language | Document AI when the input is an image | `sarvam-translate:v1` | The user supplies the passage |
+| अनुवाद (anuvāda) | Pasted passage or a page image, plus a target language | Document AI when the input is an image | `sarvam-translate:v1`, then `bulbul:v4-pro` | The user supplies the passage |
 
 A situation with no close span in the book index is answered from the model's training and knowledge, in the speaker's language, and labeled as model knowledge. An explanation contains a real-life example only after the user asks for one.
 
@@ -45,6 +45,7 @@ flowchart TD
   docai[Document AI]
   llm[sarvam-105b]
   translate[sarvam-translate:v1]
+  speech[bulbul:v4-pro]
 
   user --> page --> api
   api --> dictate --> rag --> llm
@@ -52,6 +53,7 @@ flowchart TD
   api --> docai --> translate
   llm --> page
   translate --> page
+  api --> speech --> page
 ```
 
 ## Process model
@@ -73,6 +75,8 @@ The app is one process, started with `python -m app`.
 | `app/services/explain_routes.py` | व्याख्या routes: JSON or multipart explanation, and the example action. |
 | `app/services/translate.py` | Chunk the passage and call `sarvam-translate:v1`. |
 | `app/services/translate_routes.py` | अनुवाद route: JSON or multipart translation. |
+| `app/services/speech.py` | Split translated text, call `bulbul:v4-pro`, and join WAV audio. |
+| `app/services/speech_routes.py` | अनुवाद audio and voice-list routes. |
 | `app/static/index.html` | Four regions: विद्यामित्र, परिस्थिति, व्याख्या, अनुवाद. |
 
 Handlers stay synchronous. One developer, one laptop, then one host. The Sarvam key is read on the server. The browser never receives it.
@@ -171,6 +175,14 @@ The example action is a separate request. It loads that id and makes a second `s
 
 `sarvam-105b` is not called. `source_language_code="auto"` is not sent. The user may set the source. If they leave it blank, `identify_language` may supply one of its 11 codes. If that returns nothing, the API responds that a source language is required and does not call translate. The target must be one of the 23 Sarvam-Translate codes. `speaker_gender` is omitted, so Hindi agreement follows the API default. The page says that.
 
+### Translation audio
+
+The page shows the translation as soon as it arrives, then requests audio in a separate call, including after **Retranslate**. This keeps a speech failure from hiding the text translation. The server splits the translated text at paragraph, line, or sentence boundaries into pieces of at most 500 characters, falling back to words or characters for an oversized sentence. It sends each piece in order to `POST https://api.sarvam.ai/text-to-speech` with `model="bulbul:v4-pro"`, the target `language_code`, an explicit `speaker`, and `output_audio_codec="wav"` at 22,050 Hz. Each request has a 90-second timeout. The base64 WAV responses are decoded and their PCM frames are joined with Python's `wave` module. If any piece fails, no partial audio is returned.
+
+The service uses direct HTTP because the pinned `sarvamai==0.1.52` does not list this beta model; Sarvam documents SDK support in the alpha release `0.1.54a1`. No dependency was changed. Audio is not stored on the server.
+
+Audio route: `POST /api/flows/translate/speech` takes JSON `text` (the translated text), `language_code`, and an optional `speaker`. It returns JSON with `available`, base64 `audio`, `mime_type` (`audio/wav`), `language_code`, `model`, `speaker`, `chunks`, and `duration_seconds`. For a translation language without audio support, it returns `available: false` and a `message`. `GET /api/flows/translate/speech/voices` lists the available voices by language. Both routes require the access secret when one is configured.
+
 The whole passage is limited to 8,000 characters, as in व्याख्या. Language identification reads at most the first 1,000 characters, once per request. Chunks prefer paragraph breaks, then sentence boundaries, and fall back to words or characters for an oversized sentence. Original separators join the translated pieces. If any piece fails, the request returns an error and no partial translation.
 
 The अनुवाद page accepts a chosen file, a photo taken with the phone's camera, a pasted screenshot, or a dropped file, and shows a preview. Before uploading, the browser converts WebP, and HEIC when the browser can decode it, to PNG or JPEG. It also resizes images larger than 2,400 pixels on the longest side or larger than 4 MB, and applies JPEG EXIF orientation. Sarvam Document AI accepts PDF, PNG, JPEG, and TIFF for this page reader, so the server rejects direct WebP and HEIC uploads with a message asking for PNG or JPEG. The response includes `ocr_model`: `sarvam-vision-v1` for a page, or null for pasted text. The user can edit the extracted text in the result and retranslate it without another OCR call.
@@ -204,12 +216,13 @@ All JSON errors use `{ "error": { "code", "message" } }`. When `ACCESS_SECRET` i
 | Dictation | `dictate-v1-2026-11-05` | `client.dictate.transcribe` |
 | Page images and scanned PDFs | `sarvam-vision-v1` | `client.doc_ai.parse`, then status and results |
 | Translation | `sarvam-translate:v1` | `client.text.translate` |
+| Translation audio | `bulbul:v4-pro` | `POST /text-to-speech` |
 
 `max_tokens` for 105B stays at 4096. The design set reasoning effort `low`, but live `sarvam-105b` calls at `low` spent all 4096 completion tokens on reasoning and returned no answer, so परिस्थिति sends reasoning effort `none`. Chat requests set `max_retries` to 0 so a failed completion is not sent again by the SDK. Odia is `or-IN` for Dictate and `od-IN` for translate, language identification, and Document AI. That split lives in one language module.
 
 ## Page
 
-One static page, no build step. Four regions match the four product areas. A region stays disabled until the phase that owns it has shipped. The परिस्थिति region shows the transcript, the grounding label, and the citations. The व्याख्या region enables **Create a real-life example** only after an explanation returns. The अनुवाद region shows source text and translation.
+One static page, no build step. Four regions match the four product areas. A region stays disabled until the phase that owns it has shipped. The परिस्थिति region shows the transcript, the grounding label, and the citations. The व्याख्या region enables **Create a real-life example** only after an explanation returns. The अनुवाद region shows source text and translation, with a player and download link for the translated audio.
 
 Recording uses the Web Audio API in the browser, downsamples to 16 kHz mono, and posts WAV to the same origin.
 
