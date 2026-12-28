@@ -2,7 +2,7 @@
 
 विद्यामित्र (vidyāmitra) is a Sarvam-powered app that helps build reading habits. It relates a day-to-day problem to a solution drawn from a book, and it quotes that book in the answer. The quotation is there so the reader goes on and reads further.
 
-It has three reading flows. Its book index feeds परिस्थिति (paristhiti). व्याख्या (vyākhyā) and अनुवाद (anuvāda) use the passage the user just supplied. Work on this repo is on the `dev` branch. The live URL is planned for 30 December 2026.
+It has three reading flows. Its book index feeds परिस्थिति (paristhiti). व्याख्या (vyākhyā) and अनुवाद (anuvāda) use the passage the user just supplied. Work on this repo is on the `dev` branch. The public app is live at [https://vidyamitra-sarvam.onrender.com](https://vidyamitra-sarvam.onrender.com).
 
 The short architecture and the short roadmap are on this page: [README.md](README.md). The full architecture is [docs/architecture.md](docs/architecture.md). The full schedule is [docs/roadmap.md](docs/roadmap.md).
 
@@ -55,7 +55,7 @@ Put the Sarvam key in `.env` as `SARVAM_API_KEY`. `.env` stays untracked. A key 
 python -m app
 ```
 
-Open http://127.0.0.1:8000. The health check is http://127.0.0.1:8000/health.
+To use the app, open the public URL: [https://vidyamitra-sarvam.onrender.com](https://vidyamitra-sarvam.onrender.com). The health check is [https://vidyamitra-sarvam.onrender.com/health](https://vidyamitra-sarvam.onrender.com/health).
 
 ## Details about architecture
 
@@ -87,7 +87,7 @@ Each function uses one named Sarvam model. The key stays on the server. All of t
 
 ## Deployment
 
-The public app runs on Render Free and requires the shared access secret. It restores the existing book index from an encrypted snapshot. See [docs/deployment.md](docs/deployment.md).
+The public app runs on Render Free at [https://vidyamitra-sarvam.onrender.com](https://vidyamitra-sarvam.onrender.com) and requires the shared access secret. It restores the existing book index from an encrypted snapshot. See [docs/deployment.md](docs/deployment.md).
 
 ## Roadmap
 
