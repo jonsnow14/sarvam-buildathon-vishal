@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Name | विद्यामित्र (vidyāmitra) |
-| Status | Phases 1 to 4 are implemented locally. Phase 5 is still design. |
+| Status | Phases 1 to 4 and the phase 5 translation flow are implemented locally. The phase 5 translation changes are not deployed. |
 | Plan | `docs/roadmap.md` |
 | Branch | `dev` |
 | Live | 30 December 2026, one public HTTPS URL |
@@ -19,6 +19,8 @@ Phase 2 adds `app/bookbank/`. An upload or a public link is extracted, chunked, 
 Phase 3 adds `app/services/`. `POST /api/dictate` sends a clip of at most 30 seconds to `client.dictate.transcribe` with `model="dictate-v1-2026-11-05"` and `language_code="auto"`, and returns the finished `text`, the raw `transcript`, the detected `language_code`, and `degraded`. A WAV clip longer than 30 seconds is rejected before the call. `POST /api/flows/situation` takes the edited transcript and runs embed query, retrieve, gate, augment, generate, and cite-check through `app/services/situation.py`. The gate is the retrieval cutoff: spans at or above 0.45 remain. On a hit, one `sarvam-105b` call receives the spans fenced in `<passages>` and is asked for JSON with `answer` and `quotes`. Each quote is kept as a citation only when its normalized form is a substring of a span retrieved for that call. The citations also include verified quotations found in the answer itself, and a quotation in the answer that fails cite-check loses its quote marks, so it is not shown as a quotation. On a miss, one `sarvam-105b` call receives no spans, the answer starts with `This answer is from model knowledge, not from विद्यामित्र.`, and `citations` is empty. Every quotation in a model-knowledge answer loses its quote marks, because no span can verify it. The server sets `grounding` from the gate. The परिस्थिति region is enabled. व्याख्या and अनुवाद stay disabled. The implementation note is `docs/phase-3.md`.
 
 Phase 4 adds `app/services/image_text.py`, `app/services/explain.py`, `app/services/example.py`, and `app/services/explain_routes.py`. `POST /api/flows/explain` takes a pasted passage as JSON `text`, or one page as multipart `file`. A page is a JPEG, PNG, TIFF, or one-page PDF, checked by its bytes. A multi-page PDF or TIFF is rejected before Document AI is called. The page is read by `PageReader`, which runs Document AI Parse with `sarvam-vision-v1`, JSON blocks in reading order, and drops page furniture. A one-page PDF goes to Document AI as well, even when it has a text layer. One `sarvam-105b` call explains the passage, with the passage fenced in `<passage>` as quoted text. The prompt forbids a real-life example. If the model writes one anyway, an example heading and the lines under it, or a sentence that introduces an example, are removed before the explanation is stored. The record holds the passage, explanation, language, source, and created time, in memory, at most 50, oldest dropped. The response returns `explanation_id` and has no example field. `POST /api/flows/explain/{id}/example` loads that record and makes a second `sarvam-105b` call with the passage and the explanation. An unknown id returns 404. Neither route touches the book index. The व्याख्या region is enabled, and **Create a real-life example** is hidden until an explanation returns. अनुवाद stays disabled. The implementation note is `docs/phase-4.md`. `.env`, `.venv/`, and `data/` stay untracked. The records of why each phase is shaped this way are `docs/phase-1.md` and `docs/phase-2.md`.
+
+Phase 5 adds `app/services/translate.py` and `app/services/translate_routes.py`. `POST /api/flows/translate` takes a pasted passage as JSON `text`, or one page as multipart `file`, with a required `target_language_code` and an optional `source_language_code`. It shares the व्याख्या `PageReader`. `sarvam-translate:v1` translates the passage in formal mode, in pieces of at most 1,800 characters. The अनुवाद region is enabled and shows the source beside the translation. The implementation note is `docs/phase-5.md`.
 
 ## Product
 
@@ -65,11 +67,12 @@ The app is one process, started with `python -m app`.
 | `app/bookbank/` | RAG index and retrieval. |
 | `app/services/dictate.py` | Clip transcription. |
 | `app/services/situation.py` | Query-time RAG and the 105B answer. |
-| `app/services/image_text.py` | One page image or one-page PDF to text. Used by व्याख्या, and shared with अनुवाद later. |
+| `app/services/image_text.py` | One page image or one-page PDF to text. Shared by व्याख्या and अनुवाद. |
 | `app/services/explain.py` | One explanation call. Stores the result for the example action. |
 | `app/services/example.py` | Second 105B call. Loads a stored explanation. |
 | `app/services/explain_routes.py` | व्याख्या routes: JSON or multipart explanation, and the example action. |
-| `app/services/translate_flow.py` | Chunk the passage and call `sarvam-translate:v1`. |
+| `app/services/translate.py` | Chunk the passage and call `sarvam-translate:v1`. |
+| `app/services/translate_routes.py` | अनुवाद route: JSON or multipart translation. |
 | `app/static/index.html` | Four regions: विद्यामित्र, परिस्थिति, व्याख्या, अनुवाद. |
 
 Handlers stay synchronous. One developer, one laptop, then one host. The Sarvam key is read on the server. The browser never receives it.
@@ -167,6 +170,10 @@ The example action is a separate request. It loads that id and makes a second `s
 अनुवाद accepts a pasted passage or the same single-page image. The image is read with `image_text`. The text is split at sentence boundaries into pieces of at most 1,800 characters. Each piece is `client.text.translate` with `model="sarvam-translate:v1"` and `mode="formal"`. Pieces are joined in order. The response shows the source text beside the translation and names the model `sarvam-translate:v1`.
 
 `sarvam-105b` is not called. `source_language_code="auto"` is not sent. The user may set the source. If they leave it blank, `identify_language` may supply one of its 11 codes. If that returns nothing, the API responds that a source language is required and does not call translate. The target must be one of the 23 Sarvam-Translate codes. `speaker_gender` is omitted, so Hindi agreement follows the API default. The page says that.
+
+The whole passage is limited to 8,000 characters, as in व्याख्या. Language identification reads at most the first 1,000 characters, once per request. Chunks prefer paragraph breaks, then sentence boundaries, and fall back to words or characters for an oversized sentence. Original separators join the translated pieces. If any piece fails, the request returns an error and no partial translation.
+
+The अनुवाद page accepts a chosen file, a photo taken with the phone's camera, a pasted screenshot, or a dropped file, and shows a preview. Before uploading, the browser converts WebP, and HEIC when the browser can decode it, to PNG or JPEG. It also resizes images larger than 2,400 pixels on the longest side or larger than 4 MB, and applies JPEG EXIF orientation. Sarvam Document AI accepts PDF, PNG, JPEG, and TIFF for this page reader, so the server rejects direct WebP and HEIC uploads with a message asking for PNG or JPEG. The response includes `ocr_model`: `sarvam-vision-v1` for a page, or null for pasted text. The user can edit the extracted text in the result and retranslate it without another OCR call.
 
 ## HTTP interface
 

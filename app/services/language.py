@@ -1,4 +1,4 @@
-"""Language codes and names used by परिस्थिति (paristhiti).
+"""Language codes and names used by परिस्थिति (paristhiti) and अनुवाद (anuvāda).
 
 Dictate reports Odia as `or-IN`. The architecture keeps that split in one
 language module so later flows can map it to `od-IN` where they need to.
@@ -46,3 +46,19 @@ def clean_language(code: str | None) -> str:
 
 def language_name(code: str | None) -> str:
     return LANGUAGE_NAMES.get(clean_language(code), "")
+
+
+# sarvam-translate:v1 supports English and the 22 scheduled languages.
+TRANSLATE_LANGUAGES = {
+    code: name
+    for code, name in LANGUAGE_NAMES.items()
+    if code != "or-IN"
+}
+
+
+def translation_language(code: str | None) -> str:
+    """Return a Sarvam-Translate code. Accept Dictate's Odia alias or-IN."""
+    cleaned = (code or "").strip()
+    if cleaned == "or-IN":
+        cleaned = "od-IN"
+    return cleaned if cleaned in TRANSLATE_LANGUAGES else ""

@@ -303,6 +303,80 @@
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { transition: none !important; }
     }
+    #translate { max-width: 1120px; }
+    #translate select {
+      margin: .3rem 0 0;
+      display: block;
+      width: 100%;
+      max-width: 100%;
+      padding: .6rem .7rem;
+      background: #fff;
+      color: #000;
+      border: 1px solid #555;
+      border-radius: 0;
+      font: inherit;
+    }
+    .translation-languages, .translation-columns {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+    }
+    .translation-columns { margin-top: 1.25rem; }
+    .translation-column {
+      min-width: 0;
+      border: 1px solid #bbb;
+      padding: .25rem 1rem 1rem;
+      background: #fff;
+    }
+    .translation-column h3 { margin-bottom: .5rem; }
+    .translation-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+    @media (max-width: 760px) {
+      .translation-languages, .translation-columns { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    .upload-label { display: block; margin-top: 1rem; }
+    .translate-dropzone {
+      margin-top: .3rem;
+      padding: 1rem;
+      border: 2px dashed var(--button-color);
+      background: #fff;
+      text-align: center;
+    }
+    .translate-dropzone.dragover { background: #eaf0f7; border-style: solid; }
+    .translate-dropzone p { margin: 0; }
+    .translate-dropzone .translation-actions { justify-content: center; margin-bottom: .5rem; }
+    .translate-preview {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: .75rem;
+      margin-top: .75rem;
+      padding: .75rem;
+      border: 1px solid #bbb;
+      background: #fff;
+    }
+    .translate-preview img, .translate-preview-file {
+      width: 112px;
+      height: 112px;
+      object-fit: contain;
+      border: 1px solid #ddd;
+      background: #fff;
+      flex: 0 0 auto;
+    }
+    .translate-preview-file { display: flex; align-items: center; justify-content: center; }
+    .translate-preview-info { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+    .translate-preview .snippet { margin-top: .25rem; }
+    .translate-preview button { margin: 0; }
+
+    @media (max-width: 760px) {
+      .translate-dropzone .translation-actions { flex-wrap: nowrap; gap: .5rem; }
+      .translate-dropzone .translation-actions button { flex: 1 1 auto; white-space: nowrap; padding: .55rem .4rem; font-size: .9rem; }
+      .translate-preview { display: grid; grid-template-columns: 88px minmax(0, 1fr); }
+      .translate-preview img, .translate-preview-file { width: 88px; height: 88px; grid-row: span 2; }
+      .translate-preview-info { align-self: end; }
+      .translate-preview button { justify-self: start; align-self: start; }
+    }
+
     :root { --button-color: #1e3a5f; }
     .hub-link, .hub-link.center-link,
     .hub-link:hover, .hub-link.center-link:hover,
@@ -362,10 +436,10 @@
       </div>
       <div class="hub-item right">
         <a class="hub-link" href="#/translate" aria-describedby="tip-translate">
-          <span lang="hi">अनुवाद</span><small>anuvāda · Not yet available</small>
-          <span class="mobile-description">Translation is planned for a later phase.</span>
+          <span lang="hi">अनुवाद</span><small>anuvāda · Translation</small>
+          <span class="mobile-description">Translate a passage or a page photo.</span>
         </a>
-        <div class="popup" id="tip-translate" role="tooltip"><strong>अनुवाद — Translation</strong>Not yet available. This planned feature will translate a passage you supply into the language you choose.</div>
+        <div class="popup" id="tip-translate" role="tooltip"><strong>अनुवाद — Translation</strong>Paste a passage or upload a photo of one page. Translate it into English or one of 22 Indian languages and compare it with the original.</div>
       </div>
       <div class="hub-item bottom">
         <a class="hub-link" href="#/explain" aria-describedby="tip-explain">
@@ -457,10 +531,73 @@
   </section>
 
   <section id="translate" class="feature" hidden>
-    <fieldset disabled>
+    <fieldset>
       <legend>अनुवाद (anuvāda)</legend>
-      <p><strong>Not yet available.</strong> Translation is planned for phase 5. You will be able to cite a passage or upload a page and choose a language.</p>
-      <button type="button">अनुवाद</button>
+      <p>Paste a passage of up to 8,000 characters, or add one page by taking a photo, uploading an image or PDF, or pasting a screenshot. Sarvam Vision extracts the text from images, and Sarvam Translate translates it into the language you choose. Translation uses only the text you supply and does not search the book index.</p>
+      <form id="translate-form">
+        <label for="translate-text">Passage</label>
+        <textarea id="translate-text" rows="5" placeholder="Paste the passage to translate."></textarea>
+        <div class="upload-label" id="translate-upload-label">Or add a photo, screenshot, or PDF</div>
+        <div id="translate-dropzone" class="translate-dropzone" role="group" aria-labelledby="translate-upload-label">
+          <p>Drop an image or PDF here, or paste a screenshot with Ctrl+V or Cmd+V.</p>
+          <div class="translation-actions">
+            <button type="button" id="translate-choose">Choose image / PDF</button>
+            <button type="button" id="translate-camera-button">Take photo</button>
+          </div>
+          <input id="translate-file" type="file" accept="image/*,.pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff,.heic,.heif" aria-label="Choose image or PDF" hidden>
+          <input id="translate-camera" type="file" accept="image/*" capture="environment" aria-label="Take photo" hidden>
+          <p class="snippet">JPEG, PNG, WebP, TIFF, or a one-page PDF. HEIC photos are converted when your browser can open them. Large photos are resized before upload.</p>
+        </div>
+        <div id="translate-preview" class="translate-preview" hidden>
+          <img id="translate-preview-image" alt="Preview of the attached image" hidden>
+          <div id="translate-preview-file" class="translate-preview-file" hidden>File</div>
+          <div class="translate-preview-info">
+            <strong id="translate-preview-name"></strong>
+            <div id="translate-preview-size" class="snippet"></div>
+          </div>
+          <button type="button" id="translate-remove">Remove</button>
+        </div>
+        <div class="translation-languages">
+          <div>
+            <label for="translate-source">From</label>
+            <select id="translate-source"><option value="auto" selected>Detect automatically</option><option value="as-IN">Assamese</option><option value="bn-IN">Bengali</option><option value="brx-IN">Bodo</option><option value="doi-IN">Dogri</option><option value="en-IN">English</option><option value="gu-IN">Gujarati</option><option value="hi-IN">Hindi</option><option value="kn-IN">Kannada</option><option value="ks-IN">Kashmiri</option><option value="kok-IN">Konkani</option><option value="mai-IN">Maithili</option><option value="ml-IN">Malayalam</option><option value="mni-IN">Manipuri</option><option value="mr-IN">Marathi</option><option value="ne-IN">Nepali</option><option value="od-IN">Odia</option><option value="pa-IN">Punjabi</option><option value="sa-IN">Sanskrit</option><option value="sat-IN">Santali</option><option value="sd-IN">Sindhi</option><option value="ta-IN">Tamil</option><option value="te-IN">Telugu</option><option value="ur-IN">Urdu</option></select>
+          </div>
+          <div>
+            <label for="translate-target">To</label>
+            <select id="translate-target"><option value="as-IN">Assamese</option><option value="bn-IN">Bengali</option><option value="brx-IN">Bodo</option><option value="doi-IN">Dogri</option><option value="en-IN">English</option><option value="gu-IN">Gujarati</option><option value="hi-IN" selected>Hindi</option><option value="kn-IN">Kannada</option><option value="ks-IN">Kashmiri</option><option value="kok-IN">Konkani</option><option value="mai-IN">Maithili</option><option value="ml-IN">Malayalam</option><option value="mni-IN">Manipuri</option><option value="mr-IN">Marathi</option><option value="ne-IN">Nepali</option><option value="od-IN">Odia</option><option value="pa-IN">Punjabi</option><option value="sa-IN">Sanskrit</option><option value="sat-IN">Santali</option><option value="sd-IN">Sindhi</option><option value="ta-IN">Tamil</option><option value="te-IN">Telugu</option><option value="ur-IN">Urdu</option></select>
+          </div>
+        </div>
+        <p class="snippet">Automatic detection recognizes English and 10 Indian languages. For other languages, such as Sanskrit or Urdu, choose the source language. The app does not specify a speaker's gender, so gendered wording follows the translation service's default.</p>
+        <div class="translation-actions">
+          <button type="submit" id="translate-send">अनुवाद</button>
+          <button type="button" id="translate-clear">Clear</button>
+        </div>
+      </form>
+      <p id="translate-message" role="status" aria-live="polite"></p>
+      <div id="translate-result" hidden>
+        <div class="translation-columns">
+          <div class="translation-column">
+            <h3 id="translate-source-heading">Source text</h3>
+            <div id="translate-original" class="answer" dir="auto"></div>
+            <div id="translate-editor" hidden>
+              <label for="translate-edit-text">Edit source text</label>
+              <textarea id="translate-edit-text" rows="8" dir="auto"></textarea>
+              <div class="translation-actions">
+                <button type="button" id="translate-retranslate">Retranslate</button>
+                <button type="button" id="translate-edit-cancel">Cancel</button>
+              </div>
+            </div>
+          </div>
+          <div class="translation-column">
+            <h3 id="translate-target-heading">Translation</h3>
+            <div id="translate-output" class="answer" dir="auto"></div>
+          </div>
+        </div>
+        <div class="translation-actions">
+          <button type="button" id="translate-copy">Copy translation</button>
+          <button type="button" id="translate-edit" hidden>Edit extracted text</button>
+        </div>
+      </div>
     </fieldset>
   </section>
 
@@ -468,12 +605,12 @@
     <h1>How विद्यामित्र works</h1>
     <h2>Vision and objective</h2>
     <p class="lead">विद्यामित्र (vidyāmitra) is a Sarvam-powered app that helps build reading habits. It connects a day-to-day problem to a passage from a book and quotes that book, giving the reader a reason to go on and read further.</p>
-    <p>The objective is to make reading a natural next step from everyday questions, confusion, and doubts. The app helps you find a relevant passage, understand a passage you already have, and, when translation becomes available, read a passage in another language.</p>
+    <p>The objective is to make reading a natural next step from everyday questions, confusion, and doubts. The app helps you find a relevant passage, understand a passage you already have, and read a passage in another language.</p>
     <ul>
       <li><strong>Lead readers back to books.</strong> Verified quotations include the book title and page so you can find the passage and continue reading.</li>
       <li><strong>Make the source of an answer clear.</strong> An answer from the book index is distinguished from one based on the model's own knowledge.</li>
       <li><strong>Let the reader control the input.</strong> You can review and edit a dictated transcript before sending it, and a real-life example is added to an explanation only when you ask for one.</li>
-      <li><strong>Support reading across languages.</strong> Situation answers use the speaker's language. Translation of a supplied passage into a chosen language is planned and is not yet available.</li>
+      <li><strong>Support reading across languages.</strong> Situation answers use the speaker's language. अनुवाद translates a supplied passage into the language you choose.</li>
     </ul>
 
     <h2>How it works</h2>
@@ -498,7 +635,7 @@
     <p>Paste a passage or upload one page as a JPEG, PNG, TIFF, or one-page PDF. Sarvam Document AI reads an uploaded page and shows the extracted text. <code>sarvam-105b</code> explains only the text you supplied. After the explanation appears, you can press <strong>Create a real-life example</strong> to request an example in a separate step.</p>
 
     <h3>4. Read a passage in another language — अनुवाद (anuvāda)</h3>
-    <p><strong>Not yet available.</strong> Translation is planned for phase 5. You will be able to paste a passage or upload one page and choose a language. <code>sarvam-translate:v1</code> will translate it and show the source text beside the translation.</p>
+    <p>Paste a passage, take a photo, upload an image or one-page PDF, or paste or drop a screenshot, and choose a target language. Sarvam Vision (<code>sarvam-vision-v1</code>) reads an uploaded page through Document AI, and you can correct the extracted text before translating it again. The app detects the source language, or you can select it yourself. <code>sarvam-translate:v1</code> translates the passage into English or one of 22 Indian languages. Long passages are translated in parts, and the page shows the source text beside the translation.</p>
     <p>व्याख्या and अनुवाद use only the passage you supply. They do not search the book index. Translating whole documents is outside the scope of this app.</p>
 
     <h2>Access and storage</h2>
@@ -509,7 +646,7 @@
       <a href="#/books">विद्यामित्र — Book index</a>
       <a href="#/situation">परिस्थिति</a>
       <a href="#/explain">व्याख्या</a>
-      <a href="#/translate">अनुवाद — Not yet available</a>
+      <a href="#/translate">अनुवाद</a>
     </nav>
   </section>
   <p id="connection-message" role="status"></p>
@@ -923,6 +1060,503 @@
       exampleBlock.hidden = false;
       exampleSend.hidden = true;
       explainMessage.textContent = "";
+    });
+
+    const translateView = document.querySelector("#translate");
+    const translateText = document.querySelector("#translate-text");
+    const translateFile = document.querySelector("#translate-file");
+    const translateCamera = document.querySelector("#translate-camera");
+    const translateChoose = document.querySelector("#translate-choose");
+    const translateCameraButton = document.querySelector("#translate-camera-button");
+    const translateDropzone = document.querySelector("#translate-dropzone");
+    const translatePreview = document.querySelector("#translate-preview");
+    const translatePreviewImage = document.querySelector("#translate-preview-image");
+    const translatePreviewFile = document.querySelector("#translate-preview-file");
+    const translateRemove = document.querySelector("#translate-remove");
+    const translateSource = document.querySelector("#translate-source");
+    const translateTarget = document.querySelector("#translate-target");
+    const translateSend = document.querySelector("#translate-send");
+    const translateClear = document.querySelector("#translate-clear");
+    const translateMessage = document.querySelector("#translate-message");
+    const translateResult = document.querySelector("#translate-result");
+    const translateEdit = document.querySelector("#translate-edit");
+    const translateEditor = document.querySelector("#translate-editor");
+    const translateEditText = document.querySelector("#translate-edit-text");
+    const translateRetranslate = document.querySelector("#translate-retranslate");
+    const translateEditCancel = document.querySelector("#translate-edit-cancel");
+    let translatedPage = null;
+    let translationBusy = false;
+    let translationAttachment = null;
+    let attachmentVersion = 0;
+    let attachmentPreparing = false;
+    let previewUrl = "";
+    let dragDepth = 0;
+
+    function formatFileSize(bytes) {
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1000000) return (bytes / 1000).toFixed(1) + " KB";
+      return (bytes / 1000000).toFixed(1) + " MB";
+    }
+
+    function clearTranslationResult() {
+      translateResult.hidden = true;
+      document.querySelector("#translate-original").textContent = "";
+      document.querySelector("#translate-original").hidden = false;
+      document.querySelector("#translate-output").textContent = "";
+      translateEditor.hidden = true;
+      translateEditText.value = "";
+      translateEdit.hidden = true;
+      translateMessage.textContent = "";
+    }
+
+    function removeTranslationAttachment() {
+      attachmentVersion += 1;
+      attachmentPreparing = false;
+      translationAttachment = null;
+      translateFile.value = "";
+      translateCamera.value = "";
+      translatedPage = null;
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      previewUrl = "";
+      translatePreviewImage.removeAttribute("src");
+      translatePreviewImage.hidden = true;
+      translatePreviewFile.hidden = true;
+      translatePreview.hidden = true;
+      document.querySelector("#translate-preview-name").textContent = "";
+      document.querySelector("#translate-preview-size").textContent = "";
+    }
+
+    function updateTranslationControls() {
+      for (const control of [translateText, translateFile, translateCamera, translateChoose,
+        translateCameraButton, translateRemove, translateSource, translateTarget, translateClear,
+        translateEdit, translateEditText, translateRetranslate, translateEditCancel]) {
+        control.disabled = translationBusy;
+      }
+      translateSend.disabled = translationBusy || attachmentPreparing;
+    }
+
+    function setTranslationBusy(busy) {
+      translationBusy = busy;
+      updateTranslationControls();
+    }
+
+    async function translationFileKind(file) {
+      const bytes = new Uint8Array(await file.slice(0, 32).arrayBuffer());
+      const ascii = (start, end) => String.fromCharCode(...bytes.slice(start, end));
+      if (bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255) return "jpeg";
+      if (bytes[0] === 137 && ascii(1, 4) === "PNG") return "png";
+      if (ascii(0, 4) === "%PDF") return "pdf";
+      if ((ascii(0, 2) === "II" && bytes[2] === 42 && bytes[3] === 0) ||
+          (ascii(0, 2) === "MM" && bytes[2] === 0 && bytes[3] === 42)) return "tiff";
+      if (ascii(0, 4) === "RIFF" && ascii(8, 12) === "WEBP") return "webp";
+      if (ascii(4, 8) === "ftyp") {
+        const brands = ascii(8, bytes.length);
+        if (["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1"].some(b => brands.includes(b))) return "heic";
+      }
+      const name = (file.name || "").toLowerCase();
+      const type = (file.type || "").toLowerCase();
+      if (type === "image/heic" || type === "image/heif" || name.endsWith(".heic") || name.endsWith(".heif")) return "heic";
+      if (type === "image/gif" || type === "image/bmp" || type === "image/avif") return "other";
+      return "";
+    }
+
+    async function jpegOrientation(file) {
+      try {
+        const buffer = await file.slice(0, 256 * 1024).arrayBuffer();
+        const view = new DataView(buffer);
+        if (view.byteLength < 4 || view.getUint16(0) !== 0xffd8) return 1;
+        let offset = 2;
+        while (offset + 4 <= view.byteLength) {
+          if (view.getUint8(offset) !== 0xff) break;
+          const marker = view.getUint8(offset + 1);
+          if (marker === 0xff) { offset += 1; continue; }
+          if (marker === 0xda || marker === 0xd9) break;
+          const length = view.getUint16(offset + 2);
+          if (length < 2) break;
+          if (marker === 0xe1 && offset + 10 <= view.byteLength &&
+              view.getUint32(offset + 4) === 0x45786966 && view.getUint16(offset + 8) === 0) {
+            const tiff = offset + 10;
+            const order = view.getUint16(tiff);
+            if (order !== 0x4949 && order !== 0x4d4d) return 1;
+            const little = order === 0x4949;
+            const ifd = tiff + view.getUint32(tiff + 4, little);
+            const count = view.getUint16(ifd, little);
+            for (let i = 0; i < count; i++) {
+              const entry = ifd + 2 + i * 12;
+              if (entry + 12 > view.byteLength) break;
+              if (view.getUint16(entry, little) === 0x0112) return view.getUint16(entry + 8, little);
+            }
+            return 1;
+          }
+          offset += 2 + length;
+        }
+      } catch (_error) {
+        return 1;
+      }
+      return 1;
+    }
+
+    async function decodeTranslationImage(file) {
+      if (window.createImageBitmap) {
+        try {
+          const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+          return { image: bitmap, width: bitmap.width, height: bitmap.height, close: () => bitmap.close() };
+        } catch (_error) {
+          // Fall back to an image element, which can decode some formats differently.
+        }
+      }
+      const url = URL.createObjectURL(file);
+      try {
+        const image = new Image();
+        image.src = url;
+        await image.decode();
+        return { image, width: image.naturalWidth, height: image.naturalHeight, close: () => URL.revokeObjectURL(url) };
+      } catch (error) {
+        URL.revokeObjectURL(url);
+        throw error;
+      }
+    }
+
+    function canvasBlob(canvas, type, quality) {
+      return new Promise((resolve, reject) => {
+        canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Could not convert this image.")), type, quality);
+      });
+    }
+
+    async function prepareTranslationFile(file) {
+      if (!file.size) throw new Error("The page file is empty.");
+      const kind = await translationFileKind(file);
+      if (!kind) throw new Error("Choose a JPEG, PNG, WebP, TIFF, or HEIC image, or a one-page PDF.");
+      if (kind === "pdf" || kind === "tiff") {
+        if (file.size > 20000000) throw new Error("The page file is larger than 20 MB.");
+        return { file, kind, converted: false };
+      }
+      if (file.size > 50000000) throw new Error("The image is larger than 50 MB. Choose a smaller image.");
+
+      let decoded;
+      try {
+        decoded = await decodeTranslationImage(file);
+      } catch (_error) {
+        if (kind === "heic") throw new Error("This browser cannot open HEIC photos. Save the photo as JPEG or PNG and try again.");
+        throw new Error("This image could not be opened. Choose another image.");
+      }
+      try {
+        const { width, height } = decoded;
+        if (!width || !height) throw new Error("This image could not be opened. Choose another image.");
+        const orientation = kind === "jpeg" ? await jpegOrientation(file) : 1;
+        const normalize = !["jpeg", "png"].includes(kind) ||
+          Math.max(width, height) > 2400 || file.size > 4000000 || orientation !== 1;
+        if (!normalize) return { file, kind, converted: false };
+
+        const scale = Math.min(1, 2400 / Math.max(width, height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(width * scale));
+        canvas.height = Math.max(1, Math.round(height * scale));
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Could not convert this image.");
+        context.fillStyle = "#fff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(decoded.image, 0, 0, canvas.width, canvas.height);
+
+        let outputType = (kind === "jpeg" || kind === "heic") ? "image/jpeg" : "image/png";
+        let blob = await canvasBlob(canvas, outputType, 0.92);
+        if (blob.size > 4000000 && outputType === "image/png") {
+          outputType = "image/jpeg";
+          blob = await canvasBlob(canvas, outputType, 0.92);
+        }
+        canvas.width = 0;
+        canvas.height = 0;
+        if (blob.size > 20000000) throw new Error("The converted image is larger than 20 MB. Choose a smaller image.");
+        const extension = outputType === "image/png" ? ".png" : ".jpg";
+        const originalName = file.name || "screenshot";
+        const dot = originalName.lastIndexOf(".");
+        const base = dot > 0 ? originalName.slice(0, dot) : originalName;
+        return {
+          file: new File([blob], base + extension, { type: outputType }),
+          kind: outputType === "image/png" ? "png" : "jpeg",
+          converted: true
+        };
+      } finally {
+        decoded.close();
+      }
+    }
+
+    async function attachTranslationFiles(files) {
+      if (translationBusy) return;
+      const selected = Array.from(files || []);
+      if (!selected.length) return;
+      if (selected.length > 1) {
+        translateMessage.textContent = "Attach one image or one-page PDF at a time.";
+        return;
+      }
+      const original = selected[0];
+      clearTranslationResult();
+      removeTranslationAttachment();
+      translateText.value = "";
+      const version = attachmentVersion;
+      attachmentPreparing = true;
+      updateTranslationControls();
+      translateMessage.textContent = "Preparing the file…";
+      try {
+        const prepared = await prepareTranslationFile(original);
+        if (version !== attachmentVersion) return;
+        translationAttachment = prepared.file;
+        document.querySelector("#translate-preview-name").textContent = original.name || prepared.file.name || "Screenshot";
+        let details = formatFileSize(original.size);
+        if (prepared.converted) {
+          details += " · Converted to " + (prepared.kind === "png" ? "PNG" : "JPEG") +
+            " (" + formatFileSize(prepared.file.size) + ")";
+        }
+        document.querySelector("#translate-preview-size").textContent = details;
+        if (prepared.kind === "pdf" || prepared.kind === "tiff") {
+          translatePreviewFile.textContent = prepared.kind === "pdf" ? "PDF" : "TIFF";
+          translatePreviewFile.hidden = false;
+        } else {
+          previewUrl = URL.createObjectURL(prepared.file);
+          translatePreviewImage.src = previewUrl;
+          translatePreviewImage.hidden = false;
+        }
+        translatePreview.hidden = false;
+        translateMessage.textContent = "";
+      } catch (error) {
+        if (version !== attachmentVersion) return;
+        removeTranslationAttachment();
+        translateMessage.textContent = error.message || "Could not prepare this file.";
+      } finally {
+        if (version === attachmentVersion) {
+          attachmentPreparing = false;
+          updateTranslationControls();
+        } else {
+          updateTranslationControls();
+        }
+      }
+    }
+
+    translateText.addEventListener("input", () => {
+      if (translateText.value.trim()) removeTranslationAttachment();
+      translatedPage = null;
+      clearTranslationResult();
+      updateTranslationControls();
+    });
+    for (const input of [translateFile, translateCamera]) {
+      input.addEventListener("change", () => {
+        const files = Array.from(input.files || []);
+        input.value = "";
+        if (files.length) attachTranslationFiles(files);
+      });
+    }
+    translateChoose.addEventListener("click", () => translateFile.click());
+    translateCameraButton.addEventListener("click", () => translateCamera.click());
+    translateRemove.addEventListener("click", () => {
+      if (translationBusy) return;
+      removeTranslationAttachment();
+      clearTranslationResult();
+      updateTranslationControls();
+      translateChoose.focus();
+    });
+
+    document.addEventListener("paste", (event) => {
+      if (translateView.hidden) return;
+      const target = event.target;
+      if (target && target.closest && target.closest("#access-panel")) return;
+      const clipboard = event.clipboardData;
+      if (!clipboard) return;
+      let images = Array.from(clipboard.items || [])
+        .filter(item => item.kind === "file" && item.type.startsWith("image/"))
+        .map(item => item.getAsFile())
+        .filter(Boolean);
+      if (!images.length) {
+        images = Array.from(clipboard.files || []).filter(file =>
+          file.type.startsWith("image/") || file.type === "application/pdf");
+      }
+      if (!images.length) return;
+      // Copied rich text can include both text and an image. Keep normal text pasting in that case.
+      const plain = clipboard.getData ? clipboard.getData("text/plain") : "";
+      if (plain && target && (target.tagName === "TEXTAREA" || target.tagName === "INPUT")) return;
+      event.preventDefault();
+      if (translationBusy) return;
+      const named = images.map(file => {
+        if (file.name && file.name !== "image.png") return file;
+        const extension = file.type === "image/jpeg" ? "jpg" : (file.type.split("/")[1] || "png");
+        return new File([file], "screenshot." + extension, { type: file.type });
+      });
+      attachTranslationFiles(named);
+    });
+
+    function hasDraggedFiles(event) {
+      return event.dataTransfer && Array.from(event.dataTransfer.types || []).includes("Files");
+    }
+    window.addEventListener("dragover", (event) => {
+      if (!translateView.hidden && hasDraggedFiles(event)) event.preventDefault();
+    });
+    window.addEventListener("drop", (event) => {
+      if (!translateView.hidden && hasDraggedFiles(event)) event.preventDefault();
+    });
+    translateDropzone.addEventListener("dragenter", (event) => {
+      if (!hasDraggedFiles(event)) return;
+      event.preventDefault();
+      dragDepth += 1;
+      translateDropzone.classList.add("dragover");
+    });
+    translateDropzone.addEventListener("dragover", (event) => {
+      if (!hasDraggedFiles(event)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = translationBusy ? "none" : "copy";
+      translateDropzone.classList.add("dragover");
+    });
+    translateDropzone.addEventListener("dragleave", () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (!dragDepth) translateDropzone.classList.remove("dragover");
+    });
+    translateDropzone.addEventListener("drop", (event) => {
+      event.preventDefault();
+      dragDepth = 0;
+      translateDropzone.classList.remove("dragover");
+      if (event.dataTransfer) attachTranslationFiles(event.dataTransfer.files);
+    });
+
+    translateSource.addEventListener("change", () => {
+      translatedPage = null;
+      clearTranslationResult();
+    });
+    translateTarget.addEventListener("change", clearTranslationResult);
+
+    async function runTranslation(text, file) {
+      clearTranslationResult();
+      if (!text && !file) {
+        translateMessage.textContent = "Paste a passage or choose a photo of one page.";
+        return;
+      }
+      if (text && file) {
+        translateMessage.textContent = "Paste a passage or upload one page, not both.";
+        return;
+      }
+      if (Array.from(text).length > 8000) {
+        translateMessage.textContent = "The passage is too long. Keep it to 8000 characters or fewer.";
+        return;
+      }
+      if (file && file.size > 20000000) {
+        translateMessage.textContent = "The page file is larger than 20 MB.";
+        return;
+      }
+      const source = translateSource.value;
+      const target = translateTarget.value;
+      const reuse = Boolean(file && translatedPage && translatedPage.file === file && translatedPage.source === source);
+      setTranslationBusy(true);
+      translateMessage.textContent = file && !reuse ? "Reading the page with Sarvam Vision and translating…" : "Translating…";
+      try {
+        let response;
+        if (file && !reuse) {
+          const body = new FormData();
+          body.append("file", file, file.name || "screenshot.png");
+          body.append("source_language_code", source);
+          body.append("target_language_code", target);
+          response = await apiFetch("/api/flows/translate", { method: "POST", body });
+        } else {
+          response = await apiFetch("/api/flows/translate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              text: reuse ? translatedPage.passage : text,
+              source_language_code: source,
+              target_language_code: target
+            })
+          });
+        }
+        const payload = await response.json();
+        if (!response.ok) {
+          translateMessage.textContent = payload && payload.error && payload.error.message
+            ? payload.error.message
+            : "The request failed.";
+          return;
+        }
+        if (file) {
+          translatedPage = { file, source, passage: payload.passage };
+        }
+        const original = document.querySelector("#translate-original");
+        const output = document.querySelector("#translate-output");
+        original.textContent = payload.passage;
+        output.textContent = payload.translation;
+        original.lang = payload.source_language_code;
+        output.lang = payload.target_language_code;
+        document.querySelector("#translate-source-heading").textContent =
+          (file ? "Text read from the page" : "Source text") + " — " + payload.source_language +
+          (payload.source_detected ? " (detected)" : "");
+        document.querySelector("#translate-target-heading").textContent = "Translation — " + payload.target_language;
+        translateEdit.hidden = false;
+        translateEdit.textContent = file ? "Edit extracted text" : "Edit source text";
+        translateResult.hidden = false;
+        translateMessage.textContent = "";
+      } catch (_error) {
+        translateMessage.textContent = "Could not complete the translation. Check your connection and try again.";
+      } finally {
+        setTranslationBusy(false);
+      }
+    }
+
+    document.querySelector("#translate-form").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (translationBusy) return;
+      if (attachmentPreparing) {
+        translateMessage.textContent = "Wait until the file is ready.";
+        return;
+      }
+      await runTranslation(translateText.value.trim(), translationAttachment);
+    });
+
+    translateClear.addEventListener("click", () => {
+      translateText.value = "";
+      removeTranslationAttachment();
+      clearTranslationResult();
+      updateTranslationControls();
+      translateText.focus();
+    });
+
+    translateEdit.addEventListener("click", () => {
+      const original = document.querySelector("#translate-original");
+      translateEditText.value = original.textContent;
+      original.hidden = true;
+      translateEditor.hidden = false;
+      translateEdit.hidden = true;
+      translateEditText.focus();
+    });
+
+    translateEditCancel.addEventListener("click", () => {
+      document.querySelector("#translate-original").hidden = false;
+      translateEditor.hidden = true;
+      translateEdit.hidden = false;
+      translateMessage.textContent = "";
+      translateEdit.focus();
+    });
+
+    async function retranslateEditedText() {
+      if (translationBusy) return;
+      const edited = translateEditText.value.trim();
+      if (!edited) {
+        translateMessage.textContent = "Enter the source text to translate.";
+        return;
+      }
+      if (Array.from(edited).length > 8000) {
+        translateMessage.textContent = "The passage is too long. Keep it to 8000 characters or fewer.";
+        return;
+      }
+      removeTranslationAttachment();
+      translateText.value = edited;
+      await runTranslation(edited, null);
+      if (translateResult.hidden) {
+        // Keep the edited text available in the main passage box if translation fails.
+        translateText.focus();
+      }
+    }
+    translateRetranslate.addEventListener("click", retranslateEditedText);
+
+    document.querySelector("#translate-copy").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(document.querySelector("#translate-output").textContent);
+        translateMessage.textContent = "Translation copied.";
+      } catch (_error) {
+        translateMessage.textContent = "Could not copy automatically. Select the translation and copy it.";
+      }
     });
 
     const accessPanel = document.querySelector("#access-panel");
