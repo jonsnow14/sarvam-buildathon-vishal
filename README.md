@@ -86,7 +86,7 @@ Each function uses one named Sarvam model. The key stays on the server. All of t
 | `sarvam-105b` | Writes the परिस्थिति answer from retrieved passages, or from its own knowledge when nothing in the index is close enough. व्याख्या is one call on a passage the user supplies. A real-life example is a second call, and only after the user asks. परिस्थिति calls it through `POST /v2/chat/completions` with reasoning effort `none`. व्याख्या uses the same call with reasoning effort `none`. The conversations model is not used. | Implemented for परिस्थिति and व्याख्या |
 | `dictate-v1-2026-11-05` | Transcribes the परिस्थिति recording through `POST /v2/dictate`. Clips stay within 30 seconds. The user can edit the transcript before it is searched. | Implemented |
 | `sarvam-translate:v1` | अनुवाद of the passage the user supplies, in the language they pick. Formal mode. व्याख्या and अनुवाद do not search the book index, and अनुवाद does not call `sarvam-105b`. | Implemented |
-| `bulbul:v4-pro` | Beta text to speech. Reads the अनुवाद translation aloud in the selected language, in pieces of at most 500 characters. | Implemented locally |
+| `bulbul:v4-pro` | Sarvam TTS (beta text-to-speech) model used to generate audio from the extracted and translated text in अनुवाद, in the selected language, in pieces of at most 500 characters. | Implemented |
 
 ## Deployment
 
