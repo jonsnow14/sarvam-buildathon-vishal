@@ -20,7 +20,9 @@ import httpx
 from app.bookbank.errors import BookBankError
 from app.services.language import TRANSLATE_LANGUAGES, translation_language
 from app.services.translate import split_passage
+from app.services.dictate import wav_duration_seconds
 from app.settings import TTS_MODEL
+from app.telemetry import SarvamTelemetry, get_telemetry, safe_error_type
 
 logger = logging.getLogger(__name__)
 
@@ -158,9 +160,15 @@ def _upstream_error(status: int) -> BookBankError:
 
 
 class SarvamSpeech:
-    def __init__(self, api_key: str, transport: httpx.BaseTransport | None = None) -> None:
+    def __init__(
+        self,
+        api_key: str,
+        transport: httpx.BaseTransport | None = None,
+        telemetry: SarvamTelemetry | None = None,
+    ) -> None:
         self._api_key = api_key
         self._transport = transport
+        self._telemetry = telemetry
 
     def _request(self, client: httpx.Client, text: str, language: str, speaker: str) -> list[bytes]:
         body = {
@@ -171,7 +179,10 @@ class SarvamSpeech:
             "output_audio_codec": "wav",
             "speech_sample_rate": SAMPLE_RATE,
         }
+        tel = get_telemetry(self._telemetry)
+        elapsed_ms = 0.0
         for attempt in range(2):
+            t0 = time.monotonic()
             try:
                 response = client.post(
                     TTS_URL,
@@ -179,17 +190,58 @@ class SarvamSpeech:
                     json=body,
                 )
             except httpx.TimeoutException as exc:
+                elapsed_ms = (time.monotonic() - t0) * 1000.0
+                if tel is not None:
+                    tel.record(
+                        endpoint="/text-to-speech",
+                        model=TTS_MODEL,
+                        status="error",
+                        error_type=safe_error_type(exc),
+                        latency_ms=elapsed_ms,
+                        input_chars=len(text),
+                    )
                 raise BookBankError("speech_timeout", "The audio service took too long. Try again.", 504) from exc
             except httpx.HTTPError as exc:
+                elapsed_ms = (time.monotonic() - t0) * 1000.0
+                if tel is not None:
+                    tel.record(
+                        endpoint="/text-to-speech",
+                        model=TTS_MODEL,
+                        status="error",
+                        error_type=safe_error_type(exc),
+                        latency_ms=elapsed_ms,
+                        input_chars=len(text),
+                    )
                 raise BookBankError(
                     "speech_failed", "The audio service could not read this translation. Try again.", 502
                 ) from exc
+            elapsed_ms = (time.monotonic() - t0) * 1000.0
             if response.status_code in (429, 503) and attempt == 0:
+                if tel is not None:
+                    tel.record(
+                        endpoint="/text-to-speech",
+                        model=TTS_MODEL,
+                        status="error",
+                        http_status=response.status_code,
+                        error_type=f"http_{response.status_code}",
+                        latency_ms=elapsed_ms,
+                        input_chars=len(text),
+                    )
                 delay = _retry_delay(response)
                 if delay is not None:
                     time.sleep(delay)
                     continue
             if response.status_code != 200:
+                if tel is not None:
+                    tel.record(
+                        endpoint="/text-to-speech",
+                        model=TTS_MODEL,
+                        status="error",
+                        http_status=response.status_code,
+                        error_type=f"http_{response.status_code}",
+                        latency_ms=elapsed_ms,
+                        input_chars=len(text),
+                    )
                 logger.warning("Sarvam TTS returned HTTP %s", response.status_code)
                 raise _upstream_error(response.status_code)
             break
@@ -204,7 +256,29 @@ class SarvamSpeech:
                     raise _invalid_audio()
                 clips.append(base64.b64decode(audio, validate=True))
         except (ValueError, KeyError, TypeError, binascii.Error) as exc:
+            if tel is not None:
+                tel.record(
+                    endpoint="/text-to-speech",
+                    model=TTS_MODEL,
+                    status="error",
+                    http_status=200,
+                    error_type="invalid_audio",
+                    latency_ms=elapsed_ms,
+                    input_chars=len(text),
+                )
             raise _invalid_audio() from exc
+        if tel is not None:
+            durations = [d for d in (wav_duration_seconds(clip) for clip in clips) if d is not None]
+            audio_sec = round(sum(durations), 3) if durations else None
+            tel.record(
+                endpoint="/text-to-speech",
+                model=TTS_MODEL,
+                status="ok",
+                http_status=200,
+                latency_ms=elapsed_ms,
+                input_chars=len(text),
+                audio_seconds=audio_sec,
+            )
         warnings = payload.get("warnings")
         if warnings:
             logger.warning(

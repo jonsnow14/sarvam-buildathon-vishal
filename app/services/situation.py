@@ -15,11 +15,13 @@ from __future__ import annotations
 
 import json
 import re
+import time
 import unicodedata
 
 from app.bookbank.errors import BookBankError
 from app.services.language import language_name
 from app.settings import CHAT_MODEL
+from app.telemetry import SarvamTelemetry, extract_token_usage, get_telemetry, safe_error_type
 
 MAX_TOKENS = 4096
 # The architecture says low, but live sarvam-105b spent the whole 4096-token
@@ -113,9 +115,10 @@ def _user_message(text: str, language: str, spans: list[dict] | None) -> str:
 class SarvamGenerator:
     """One `sarvam-105b` call through `client.chat.completions_v2`."""
 
-    def __init__(self, client, model: str = CHAT_MODEL) -> None:
+    def __init__(self, client, model: str = CHAT_MODEL, telemetry: SarvamTelemetry | None = None) -> None:
         self._client = client
         self._model = model
+        self._telemetry = telemetry
 
     def __call__(self, messages: list[dict], json_mode: bool = False, max_tokens: int | None = None) -> str:
         kwargs = {
@@ -129,17 +132,45 @@ class SarvamGenerator:
         # response_format json_object is not sent: live, sarvam-105b answered
         # {"answer": "...", "quotes": ["..."]} under it. The prompt asks for JSON
         # and parse_grounded reads it.
+        tel = get_telemetry(self._telemetry)
+        t0 = time.monotonic()
         try:
             response = self._client.chat.completions_v2(**kwargs)
         except Exception as exc:
+            elapsed_ms = (time.monotonic() - t0) * 1000.0
             status = getattr(exc, "status_code", None)
+            if tel is not None:
+                tel.record(
+                    endpoint="/v2/chat/completions",
+                    model=self._model,
+                    status="error",
+                    http_status=status,
+                    error_type=safe_error_type(exc, status),
+                    latency_ms=elapsed_ms,
+                )
             if status == 429:
                 raise BookBankError("generation_busy", "The answer service is rate limited. Try again shortly.", 503) from exc
             raise BookBankError("generation_failed", "The answer service could not be reached.", 502) from exc
+        elapsed_ms = (time.monotonic() - t0) * 1000.0
+        prompt_toks, cached_toks, completion_toks, total_toks = extract_token_usage(response)
         choices = getattr(response, "choices", None) or []
+        content = getattr(choices[0].message, "content", None) if choices else None
+        out_chars = len(str(content).strip()) if content else 0
+        if tel is not None:
+            tel.record(
+                endpoint="/v2/chat/completions",
+                model=self._model,
+                status="ok",
+                http_status=200,
+                latency_ms=elapsed_ms,
+                prompt_tokens=prompt_toks,
+                cached_prompt_tokens=cached_toks,
+                completion_tokens=completion_toks,
+                total_tokens=total_toks,
+                output_chars=out_chars,
+            )
         if not choices:
             raise BookBankError("generation_failed", "The answer service returned no answer.", 502)
-        content = getattr(choices[0].message, "content", None)
         if (not content or not str(content).strip()) and getattr(choices[0], "finish_reason", None) == "length":
             raise BookBankError(
                 "generation_truncated",

@@ -9,6 +9,7 @@ Blocks are joined in reading order, and page furniture is dropped.
 from __future__ import annotations
 
 import struct
+import time
 from io import BytesIO
 from typing import Any
 
@@ -17,6 +18,7 @@ from pypdf.errors import PdfReadError
 
 from app.bookbank.errors import BookBankError
 from app.bookbank.ocr import VISION_MODEL, SarvamOcr, pages_from_results
+from app.telemetry import SarvamTelemetry, get_telemetry, safe_error_type
 
 MAX_IMAGE_BYTES = 20_000_000
 
@@ -119,9 +121,10 @@ def check_page_file(data: bytes) -> tuple[str, str, str]:
 class PageReader:
     """One Document AI Parse job for one page. Returns the page text."""
 
-    def __init__(self, client: Any) -> None:
+    def __init__(self, client: Any, telemetry: SarvamTelemetry | None = None) -> None:
         self._client = client
-        self._poller = SarvamOcr(client)
+        self._poller = SarvamOcr(client, telemetry=telemetry)
+        self._telemetry = telemetry
 
     def __call__(self, data: bytes, language: str = "") -> str:
         _kind, filename, content_type = check_page_file(data)
@@ -134,21 +137,56 @@ class PageReader:
         }
         if language.strip():
             kwargs["language"] = language.strip()
+        tel = get_telemetry(self._telemetry)
+        t0 = time.monotonic()
         try:
             job = self._client.doc_ai.parse(**kwargs)
             self._poller._wait(job.job_id)
             results = self._client.doc_ai.get_results(job.job_id, format="json")
         except BookBankError as exc:
+            elapsed_ms = (time.monotonic() - t0) * 1000.0
+            if tel is not None:
+                tel.record(
+                    endpoint="/doc-ai/parse",
+                    model=VISION_MODEL,
+                    status="error",
+                    http_status=exc.status_code,
+                    error_type=exc.code,
+                    latency_ms=elapsed_ms,
+                    pages=1,
+                )
             if exc.code == "ocr_timeout":
                 raise BookBankError("ocr_timeout", "Document AI did not finish within 90 seconds.", 504) from exc
             raise BookBankError("ocr_failed", "Document AI could not read this page.", 502) from exc
         except Exception as exc:
+            elapsed_ms = (time.monotonic() - t0) * 1000.0
             status = getattr(exc, "status_code", None)
+            if tel is not None:
+                tel.record(
+                    endpoint="/doc-ai/parse",
+                    model=VISION_MODEL,
+                    status="error",
+                    http_status=status,
+                    error_type=safe_error_type(exc, status),
+                    latency_ms=elapsed_ms,
+                    pages=1,
+                )
             if status == 429:
                 raise BookBankError("ocr_busy", "Document AI is rate limited. Try again shortly.", 503) from exc
             raise BookBankError("ocr_failed", "Document AI could not read this page.", 502) from exc
+        elapsed_ms = (time.monotonic() - t0) * 1000.0
         pages = pages_from_results(results)
         text = "\n\n".join(page.text.strip() for page in pages if page.text and page.text.strip()).strip()
+        if tel is not None:
+            tel.record(
+                endpoint="/doc-ai/parse",
+                model=VISION_MODEL,
+                status="ok",
+                http_status=200,
+                latency_ms=elapsed_ms,
+                pages=1,
+                output_chars=len(text),
+            )
         if not text:
             raise BookBankError("no_text", "No text was found on this page.", 422)
         return text

@@ -8,11 +8,13 @@ module normalizes again so a cosine is a dot product.
 from __future__ import annotations
 
 import math
+import time
 
 import httpx
 
 from app.bookbank.errors import BookBankError
 from app.settings import EMBED_MODEL, Settings
+from app.telemetry import SarvamTelemetry, extract_token_usage, get_telemetry, safe_error_type
 
 EMBED_URL = "https://api.sarvam.ai/v2/embeddings"
 _BATCH = 32
@@ -35,9 +37,10 @@ def as_unit(vector: list[float]) -> list[float]:
 
 
 class SarvamEmbedder:
-    def __init__(self, settings: Settings) -> None:
+    def __init__(self, settings: Settings, telemetry: SarvamTelemetry | None = None) -> None:
         self._key = settings.api_subscription_key
         self._model = settings.embed_model
+        self._telemetry = telemetry
 
     def embed_documents(self, title: str, texts: list[str]) -> list[list[float]]:
         inputs = [document_input(title, text) for text in texts]
@@ -55,26 +58,65 @@ class SarvamEmbedder:
         return vectors
 
     def _post(self, inputs: list[str]) -> list[list[float]]:
+        model = self._model or EMBED_MODEL
+        in_chars = sum(len(item) for item in inputs)
+        tel = get_telemetry(self._telemetry)
+        t0 = time.monotonic()
         try:
             response = httpx.post(
                 EMBED_URL,
                 headers={"api-subscription-key": self._key},
-                json={"model": self._model or EMBED_MODEL, "input": inputs},
+                json={"model": model, "input": inputs},
                 timeout=60,
             )
         except httpx.HTTPError as exc:
+            elapsed_ms = (time.monotonic() - t0) * 1000.0
+            if tel is not None:
+                tel.record(
+                    endpoint="/v2/embeddings",
+                    model=model,
+                    status="error",
+                    error_type=safe_error_type(exc),
+                    latency_ms=elapsed_ms,
+                    input_chars=in_chars,
+                )
             raise BookBankError(
                 "embed_failed",
                 "The embedding service could not be reached.",
                 502,
             ) from exc
+        elapsed_ms = (time.monotonic() - t0) * 1000.0
         if response.status_code != 200:
+            if tel is not None:
+                tel.record(
+                    endpoint="/v2/embeddings",
+                    model=model,
+                    status="error",
+                    http_status=response.status_code,
+                    error_type=f"http_{response.status_code}",
+                    latency_ms=elapsed_ms,
+                    input_chars=in_chars,
+                )
             raise BookBankError(
                 "embed_failed",
                 f"The embedding service returned HTTP {response.status_code}.",
                 502,
             )
         payload = response.json()
+        prompt_toks, cached_toks, completion_toks, total_toks = extract_token_usage(payload)
+        if tel is not None:
+            tel.record(
+                endpoint="/v2/embeddings",
+                model=model,
+                status="ok",
+                http_status=200,
+                latency_ms=elapsed_ms,
+                prompt_tokens=prompt_toks,
+                cached_prompt_tokens=cached_toks,
+                completion_tokens=completion_toks,
+                total_tokens=total_toks,
+                input_chars=in_chars,
+            )
         rows = payload.get("data")
         if not isinstance(rows, list) or len(rows) != len(inputs):
             raise BookBankError(

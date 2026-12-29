@@ -9,6 +9,7 @@ under the 2,000-character limit of sarvam-translate:v1.
 from __future__ import annotations
 
 import re
+import time
 import unicodedata
 
 import httpx
@@ -18,6 +19,7 @@ from app.bookbank.ocr import VISION_MODEL
 from app.services.image_text import check_page_file
 from app.services.language import TRANSLATE_LANGUAGES, translation_language
 from app.settings import TRANSLATE_MODEL
+from app.telemetry import SarvamTelemetry, extract_token_usage, get_telemetry, safe_error_type
 
 MAX_PASSAGE_CHARS = 8000
 CHUNK_CHARS = 1800
@@ -138,22 +140,50 @@ def _service_error(exc: Exception, detection: bool = False) -> BookBankError:
 
 
 class SarvamTranslator:
-    def __init__(self, client, model: str = TRANSLATE_MODEL) -> None:
+    def __init__(self, client, model: str = TRANSLATE_MODEL, telemetry: SarvamTelemetry | None = None) -> None:
         self._client = client
         self._model = model
+        self._telemetry = telemetry
 
     def identify(self, text: str) -> str:
+        sample = text[:IDENTIFY_CHARS]
+        tel = get_telemetry(self._telemetry)
+        t0 = time.monotonic()
         try:
             response = self._client.text.identify_language(
-                input=text[:IDENTIFY_CHARS],
+                input=sample,
                 request_options={"max_retries": 0},
             )
         except Exception as exc:
+            elapsed_ms = (time.monotonic() - t0) * 1000.0
+            status = getattr(exc, "status_code", None)
+            if tel is not None:
+                tel.record(
+                    endpoint="/text-lid",
+                    model="text-lid",
+                    status="error",
+                    http_status=status,
+                    error_type=safe_error_type(exc, status),
+                    latency_ms=elapsed_ms,
+                    input_chars=len(sample),
+                )
             raise _service_error(exc, detection=True) from exc
+        elapsed_ms = (time.monotonic() - t0) * 1000.0
+        if tel is not None:
+            tel.record(
+                endpoint="/text-lid",
+                model="text-lid",
+                status="ok",
+                http_status=200,
+                latency_ms=elapsed_ms,
+                input_chars=len(sample),
+            )
         code = getattr(response, "language_code", None)
         return code if isinstance(code, str) else ""
 
     def __call__(self, text: str, source: str, target: str) -> str:
+        tel = get_telemetry(self._telemetry)
+        t0 = time.monotonic()
         try:
             response = self._client.text.translate(
                 input=text,
@@ -164,8 +194,37 @@ class SarvamTranslator:
                 request_options={"max_retries": 0},
             )
         except Exception as exc:
+            elapsed_ms = (time.monotonic() - t0) * 1000.0
+            status = getattr(exc, "status_code", None)
+            if tel is not None:
+                tel.record(
+                    endpoint="/translate",
+                    model=self._model,
+                    status="error",
+                    http_status=status,
+                    error_type=safe_error_type(exc, status),
+                    latency_ms=elapsed_ms,
+                    input_chars=len(text),
+                )
             raise _service_error(exc) from exc
+        elapsed_ms = (time.monotonic() - t0) * 1000.0
         translated = getattr(response, "translated_text", None)
+        out_chars = len(translated.strip()) if isinstance(translated, str) else 0
+        prompt_toks, cached_toks, completion_toks, total_toks = extract_token_usage(response)
+        if tel is not None:
+            tel.record(
+                endpoint="/translate",
+                model=self._model,
+                status="ok",
+                http_status=200,
+                latency_ms=elapsed_ms,
+                prompt_tokens=prompt_toks,
+                cached_prompt_tokens=cached_toks,
+                completion_tokens=completion_toks,
+                total_tokens=total_toks,
+                input_chars=len(text),
+                output_chars=out_chars,
+            )
         if not isinstance(translated, str) or not translated.strip():
             raise BookBankError("translation_failed", "The translation came back empty. Try again.", 502)
         return translated.strip()

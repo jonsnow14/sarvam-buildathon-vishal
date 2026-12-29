@@ -11,10 +11,12 @@ from __future__ import annotations
 
 import io
 import struct
+import time
 from dataclasses import dataclass
 
 from app.bookbank.errors import BookBankError
 from app.services.language import clean_language
+from app.telemetry import SarvamTelemetry, extract_dictate_seconds, get_telemetry, safe_error_type
 
 DICTATE_MODEL = "dictate-v1-2026-11-05"
 MAX_CLIP_SECONDS = 30.0
@@ -86,8 +88,9 @@ def audio_content_type(filename: str, content_type: str | None) -> str:
 
 
 class SarvamDictator:
-    def __init__(self, client) -> None:
+    def __init__(self, client, telemetry: SarvamTelemetry | None = None) -> None:
         self._client = client
+        self._telemetry = telemetry
 
     def __call__(self, filename: str, data: bytes, content_type: str, language: str = "") -> Dictation:
         kwargs = {
@@ -95,16 +98,46 @@ class SarvamDictator:
             "model": DICTATE_MODEL,
             "language_code": clean_language(language) or "auto",
         }
+        tel = get_telemetry(self._telemetry)
+        wav_sec = wav_duration_seconds(data)
+        t0 = time.monotonic()
         try:
             response = self._client.dictate.with_raw_response.transcribe(
                 **kwargs,
                 request_options={"max_retries": 0},
             ).data
         except Exception as exc:  # SDK status errors and transport errors
+            elapsed_ms = (time.monotonic() - t0) * 1000.0
+            status = getattr(exc, "status_code", None)
+            if tel is not None:
+                tel.record(
+                    endpoint="/v2/dictate",
+                    model=DICTATE_MODEL,
+                    status="error",
+                    http_status=status,
+                    error_type=safe_error_type(exc, status),
+                    latency_ms=elapsed_ms,
+                    audio_seconds=wav_sec,
+                    not_billed=True,
+                )
             raise _dictate_error(exc) from exc
+        elapsed_ms = (time.monotonic() - t0) * 1000.0
         degraded = getattr(response, "degraded", None)
+        text_out = (getattr(response, "text", "") or "").strip()
+        if tel is not None:
+            billed_sec = extract_dictate_seconds(response, fallback_seconds=wav_sec)
+            tel.record(
+                endpoint="/v2/dictate",
+                model=DICTATE_MODEL,
+                status="ok",
+                http_status=200,
+                latency_ms=elapsed_ms,
+                audio_seconds=billed_sec,
+                output_chars=len(text_out),
+                not_billed=bool(degraded),
+            )
         return Dictation(
-            text=(getattr(response, "text", "") or "").strip(),
+            text=text_out,
             transcript=(getattr(response, "transcript", "") or "").strip(),
             language_code=clean_language(getattr(response, "language_code", None)),
             degraded=str(degraded) if degraded else None,

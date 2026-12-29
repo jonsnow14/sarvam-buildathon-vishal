@@ -29,6 +29,7 @@ from app.services.translate import SarvamTranslator, TranslateFlow
 from app.services.translate_routes import register_translate
 from app.settings import Settings, get_settings
 from app.judge import JudgeStore, register_judge_routes
+from app.telemetry import SarvamTelemetry, register_telemetry
 from app.trial import TrialStore, register_trial_routes
 
 STATIC_PAGE = Path(__file__).resolve().parent / "static" / "index.html"
@@ -48,18 +49,27 @@ def create_app(
     resolved = settings if settings is not None else get_settings()
     app = FastAPI(title="विद्यामित्र (vidyāmitra)")
     app.state.settings = resolved
+    app.state.telemetry = SarvamTelemetry.from_settings(resolved)
     app.state.trial = TrialStore(resolved)
     app.state.judge = JudgeStore(resolved)
     app.state.sarvam = build_client(resolved)
     app.state.bookbank = BookIndex(
         resolved,
-        embedder if embedder is not None else SarvamEmbedder(resolved),
-        ocr if ocr is not None else SarvamOcr(app.state.sarvam),
+        embedder if embedder is not None else SarvamEmbedder(resolved, telemetry=app.state.telemetry),
+        ocr if ocr is not None else SarvamOcr(app.state.sarvam, telemetry=app.state.telemetry),
         fetcher,
     )
-    chat = generator if generator is not None else SarvamGenerator(app.state.sarvam, resolved.chat_model)
+    chat = (
+        generator
+        if generator is not None
+        else SarvamGenerator(app.state.sarvam, resolved.chat_model, telemetry=app.state.telemetry)
+    )
     app.state.explanations = ExplanationStore()
-    reader = page_reader if page_reader is not None else PageReader(app.state.sarvam)
+    reader = (
+        page_reader
+        if page_reader is not None
+        else PageReader(app.state.sarvam, telemetry=app.state.telemetry)
+    )
     app.state.explain = ExplainFlow(
         chat,
         app.state.explanations,
@@ -68,7 +78,9 @@ def create_app(
     )
     app.state.example = ExampleFlow(chat, app.state.explanations, resolved.chat_model)
     app.state.translate = TranslateFlow(
-        translator if translator is not None else SarvamTranslator(app.state.sarvam),
+        translator
+        if translator is not None
+        else SarvamTranslator(app.state.sarvam, telemetry=app.state.telemetry),
         reader,
     )
     app.state.situation = SituationFlow(
@@ -76,18 +88,25 @@ def create_app(
         chat,
     )
     register_errors(app)
+    register_telemetry(app, resolved, app.state.telemetry)
     register_trial_routes(app, resolved, app.state.trial)
     register_judge_routes(app, resolved, app.state.judge)
     register_bookbank(app, app.state.bookbank, resolved)
     register_situation(
         app,
         resolved,
-        dictator if dictator is not None else SarvamDictator(app.state.sarvam),
+        dictator
+        if dictator is not None
+        else SarvamDictator(app.state.sarvam, telemetry=app.state.telemetry),
         app.state.situation,
     )
     register_explain(app, resolved, app.state.explain, app.state.example)
     register_translate(app, resolved, app.state.translate)
-    app.state.speech = speech if speech is not None else SarvamSpeech(resolved.api_subscription_key)
+    app.state.speech = (
+        speech
+        if speech is not None
+        else SarvamSpeech(resolved.api_subscription_key, telemetry=app.state.telemetry)
+    )
     register_speech(app, resolved, app.state.speech)
 
     @app.get("/access-config")

@@ -108,6 +108,7 @@ class Settings:
     judge_max_text_chars: int = 8000
     judge_max_upload_bytes: int = 20 * 1024 * 1024
     judge_max_audio_bytes: int = 10 * 1024 * 1024
+    telemetry_enabled: bool = True
 
 
 def get_settings() -> Settings:
@@ -150,4 +151,5 @@ def get_settings() -> Settings:
         judge_max_text_chars=_env_int("JUDGE_MAX_TEXT_CHARS", 8000, minimum=100),
         judge_max_upload_bytes=_env_int("JUDGE_MAX_UPLOAD_BYTES", 20 * 1024 * 1024, minimum=1024),
         judge_max_audio_bytes=_env_int("JUDGE_MAX_AUDIO_BYTES", 10 * 1024 * 1024, minimum=1024),
+        telemetry_enabled=_env_bool("TELEMETRY_ENABLED", True),
     )

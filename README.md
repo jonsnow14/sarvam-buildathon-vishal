@@ -105,3 +105,16 @@ Five phases, one day each, on `dev`. The product is due on a public HTTPS URL on
 | 5 अनुवाद (anuvāda) and go-live | 30 December 2026 | `sarvam-translate:v1` and one public HTTPS URL | Public deployment done; translation implemented locally, not yet deployed |
 
 Day-by-day scope and exit checks: [docs/roadmap.md](docs/roadmap.md).
+
+## Token & Cost Telemetry
+
+Every Sarvam API call emits one JSON line with `"event":"sarvam_usage"` to `stdout` (captured in Render logs) and appends to `data/telemetry/sarvam_usage.jsonl` (local/ephemeral). No secrets, user text, raw IPs, or cookies are logged. Set `TELEMETRY_ENABLED=false` to disable.
+
+Pull and summarize production logs from Render:
+
+```bash
+export RENDER_API_KEY="rnd_..."
+.venv/bin/python scripts/fetch_usage_logs.py --hours 24
+```
+
+Or summarize local logs with `.venv/bin/python scripts/fetch_usage_logs.py --local`. Full schema, pricing table, and owner-only endpoint details: [docs/telemetry.md](docs/telemetry.md).
