@@ -50,6 +50,24 @@ def require_api_key(value: str) -> str:
     return cleaned
 
 
+def _env_bool(name: str, default: bool) -> bool:
+    raw = os.environ.get(name, "").strip().lower()
+    if not raw:
+        return default
+    return raw in ("1", "true", "yes", "on")
+
+
+def _env_int(name: str, default: int, minimum: int = 0) -> int:
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        return default
+    return max(minimum, value)
+
+
 @dataclass(frozen=True)
 class Settings:
     api_subscription_key: str
@@ -61,6 +79,21 @@ class Settings:
     port: int
     chat_model: str = CHAT_MODEL
     embed_model: str = EMBED_MODEL
+    trial_enabled: bool = True
+    trial_signing_key: str = ""
+    trial_global_daily_cap: int = 300
+    trial_queries_per_feature: int = 5
+    trial_global_daily_ingest_cap: int = 20
+    trial_book_max_bytes: int = 20 * 1024 * 1024
+    trial_book_max_chunks: int = 1500
+    trial_book_ttl_hours: int = 24
+    trial_ip_burst_limit: int = 10
+    trial_ip_burst_window_sec: int = 60
+    trial_max_text_chars: int = 1500
+    trial_max_upload_bytes: int = 2 * 1024 * 1024
+    trial_max_audio_bytes: int = 2 * 1024 * 1024
+    trial_max_output_tokens: int = 512
+    trusted_proxy_hops: int = 1
 
 
 def get_settings() -> Settings:
@@ -74,4 +107,19 @@ def get_settings() -> Settings:
         data_dir=data_dir,
         host=os.environ.get("HOST", "127.0.0.1"),
         port=int(os.environ.get("PORT", "8000")),
+        trial_enabled=_env_bool("TRIAL_ENABLED", True),
+        trial_signing_key=os.environ.get("TRIAL_SIGNING_KEY", "").strip(),
+        trial_global_daily_cap=_env_int("TRIAL_GLOBAL_DAILY_CAP", 300, minimum=1),
+        trial_queries_per_feature=_env_int("TRIAL_QUERIES_PER_FEATURE", 5, minimum=1),
+        trial_global_daily_ingest_cap=_env_int("TRIAL_GLOBAL_DAILY_INGEST_CAP", 20, minimum=1),
+        trial_book_max_bytes=_env_int("TRIAL_BOOK_MAX_BYTES", 20 * 1024 * 1024, minimum=1024),
+        trial_book_max_chunks=_env_int("TRIAL_BOOK_MAX_CHUNKS", 1500, minimum=1),
+        trial_book_ttl_hours=_env_int("TRIAL_BOOK_TTL_HOURS", 24, minimum=1),
+        trial_ip_burst_limit=_env_int("TRIAL_IP_BURST_LIMIT", 10, minimum=1),
+        trial_ip_burst_window_sec=_env_int("TRIAL_IP_BURST_WINDOW_SEC", 60, minimum=1),
+        trial_max_text_chars=_env_int("TRIAL_MAX_TEXT_CHARS", 1500, minimum=50),
+        trial_max_upload_bytes=_env_int("TRIAL_MAX_UPLOAD_BYTES", 2 * 1024 * 1024, minimum=1024),
+        trial_max_audio_bytes=_env_int("TRIAL_MAX_AUDIO_BYTES", 2 * 1024 * 1024, minimum=1024),
+        trial_max_output_tokens=_env_int("TRIAL_MAX_OUTPUT_TOKENS", 512, minimum=64),
+        trusted_proxy_hops=_env_int("TRUSTED_PROXY_HOPS", 1, minimum=0),
     )

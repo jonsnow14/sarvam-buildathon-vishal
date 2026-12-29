@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import gzip
-import hmac
 import os
 import sqlite3
 import tempfile
@@ -17,8 +16,7 @@ from pathlib import Path
 
 import uvicorn
 from cryptography.fernet import Fernet, InvalidToken
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI
 
 from app.settings import ROOT, get_settings
 
@@ -42,6 +40,14 @@ def pack(source: Path, destination: Path, key: str) -> None:
         dst = sqlite3.connect(copy)
         try:
             src.backup(dst)
+            # Trial visitors' private books never go into the deployment snapshot.
+            columns = {row[1] for row in dst.execute("PRAGMA table_info(books)")}
+            if "trial_owner" in columns:
+                dst.execute(
+                    "DELETE FROM chunks WHERE book_id IN (SELECT id FROM books WHERE trial_owner <> '')"
+                )
+                dst.execute("DELETE FROM books WHERE trial_owner <> ''")
+            dst.commit()
             dst.execute("VACUUM")
         finally:
             dst.close()
@@ -75,30 +81,15 @@ def restore(data_dir: Path, key: str, snapshot: Path = SNAPSHOT) -> None:
 
 def create_deployed_app(snapshot: Path = SNAPSHOT) -> FastAPI:
     settings = get_settings()
-    secret = required("ACCESS_SECRET")
+    required("ACCESS_SECRET")
     key = required("INDEX_ENCRYPTION_KEY")
     restore(settings.data_dir, key, snapshot)
 
     from app.main import create_app
+    from app.trial import install_api_access_middleware
 
     app = create_app(settings)
-
-    @app.middleware("http")
-    async def protect_api(request: Request, call_next):
-        path = request.url.path
-        if path == "/api" or path.startswith("/api/"):
-            supplied = request.headers.get("x-access-secret", "")
-            if not hmac.compare_digest(supplied.encode("utf-8"), secret.encode("utf-8")):
-                return JSONResponse(
-                    status_code=401,
-                    content={"error": {"code": "unauthorized", "message": "Access secret is required."}},
-                    headers={"Cache-Control": "no-store"},
-                )
-        response = await call_next(request)
-        if path == "/api" or path.startswith("/api/"):
-            response.headers["Cache-Control"] = "no-store"
-        return response
-
+    install_api_access_middleware(app, settings, app.state.trial)
     return app
 
 
