@@ -13,14 +13,20 @@ from pydantic import BaseModel
 from app.bookbank.errors import BookBankError
 from app.bookbank.trial_scope import current_scope
 from app.bookbank.routes import trial_scope_for
-from app.guardrails import check_trial_upload_size, enforce_trial_text_guardrails
+from app.guardrails import (
+    check_judge_upload_size,
+    check_trial_upload_size,
+    enforce_judge_text_guardrails,
+    enforce_trial_text_guardrails,
+)
+from app.judge import judge_scope_for, run_with_judge_reservation
 from app.services.dictate import audio_content_type, check_clip
 from app.services.language import clean_language
 from app.services.situation import SituationFlow
 from app.settings import Settings
 from app.trial import (
     get_trial_store,
-    require_access_or_trial,
+    resolve_access,
     run_with_trial_reservation,
 )
 
@@ -37,13 +43,13 @@ def register_situation(app: FastAPI, settings: Settings, dictator, flow: Situati
         file: UploadFile = File(...),
         language: str = Form(""),
     ) -> dict:
-        is_trial = require_access_or_trial(request, settings, allow_trial=True)
-        if is_trial:
-            store = get_trial_store(request)
-            identities = store.identities_for(request)
-            # Dictation allowance (one per परिस्थिति query, max 5) is checked atomically in reserve("dictate").
+        role = resolve_access(request, settings, allow_trial=True, allow_judge=True)
+        if role == "trial":
             data = file.file.read(settings.trial_max_audio_bytes + 1)
             check_trial_upload_size(data, settings, kind="audio")
+        elif role == "judge":
+            data = file.file.read(settings.judge_max_audio_bytes + 1)
+            check_judge_upload_size(data, settings, kind="audio")
         else:
             data = file.file.read()
         filename = file.filename or "clip.wav"
@@ -61,14 +67,16 @@ def register_situation(app: FastAPI, settings: Settings, dictator, flow: Situati
                 "model": result.model,
             }
 
-        if is_trial:
+        if role == "trial":
             return run_with_trial_reservation(request, "dictate", _do_dictate)
+        if role == "judge":
+            return run_with_judge_reservation(request, _do_dictate, kind="query")
         return _do_dictate()
 
     @app.post("/api/flows/situation")
     def situation(request: Request, body: SituationRequest) -> dict:
-        is_trial = require_access_or_trial(request, settings, allow_trial=True)
-        if is_trial:
+        role = resolve_access(request, settings, allow_trial=True, allow_judge=True)
+        if role == "trial":
             enforce_trial_text_guardrails(body.text, settings, label="situation")
             token = current_scope.set(trial_scope_for(request))
             try:
@@ -80,6 +88,17 @@ def register_situation(app: FastAPI, settings: Settings, dictator, flow: Situati
                         clean_language(body.language),
                         max_tokens=settings.trial_max_output_tokens,
                     ),
+                )
+            finally:
+                current_scope.reset(token)
+        if role == "judge":
+            enforce_judge_text_guardrails(body.text, settings, label="situation")
+            token = current_scope.set(judge_scope_for(request))
+            try:
+                return run_with_judge_reservation(
+                    request,
+                    lambda: flow.answer(body.text, clean_language(body.language)),
+                    kind="query",
                 )
             finally:
                 current_scope.reset(token)

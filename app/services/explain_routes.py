@@ -17,13 +17,19 @@ from fastapi import FastAPI, Request
 from starlette.concurrency import run_in_threadpool
 
 from app.bookbank.errors import BookBankError
-from app.guardrails import check_trial_upload_size, enforce_trial_text_guardrails
+from app.guardrails import (
+    check_judge_upload_size,
+    check_trial_upload_size,
+    enforce_judge_text_guardrails,
+    enforce_trial_text_guardrails,
+)
+from app.judge import run_with_judge_reservation
 from app.services.example import ExampleFlow
 from app.services.explain import ExplainFlow
 from app.services.image_text import MAX_IMAGE_BYTES
 from app.services.language import clean_language
 from app.settings import Settings
-from app.trial import require_access_or_trial, run_with_trial_reservation
+from app.trial import resolve_access, run_with_trial_reservation
 
 _MAX_JSON_BYTES = 200_000
 _MAX_MULTIPART_BYTES = MAX_IMAGE_BYTES + 100_000
@@ -101,10 +107,16 @@ async def _read_explain_input(
 def register_explain(app: FastAPI, settings: Settings, explain_flow: ExplainFlow, example_flow: ExampleFlow) -> None:
     @app.post("/api/flows/explain")
     async def explain(request: Request) -> dict:
-        is_trial = require_access_or_trial(request, settings, allow_trial=True)
+        role = resolve_access(request, settings, allow_trial=True, allow_judge=True)
+        is_trial = role == "trial"
+        max_upload = (
+            settings.trial_max_upload_bytes
+            if is_trial
+            else (settings.judge_max_upload_bytes if role == "judge" else MAX_IMAGE_BYTES)
+        )
         text, data, language = await _read_explain_input(
             request,
-            max_upload_bytes=settings.trial_max_upload_bytes if is_trial else MAX_IMAGE_BYTES,
+            max_upload_bytes=max_upload,
             is_trial=is_trial,
         )
         if is_trial:
@@ -123,12 +135,23 @@ def register_explain(app: FastAPI, settings: Settings, explain_flow: ExplainFlow
                     trial_settings=settings,
                 ),
             )
+        if role == "judge":
+            check_judge_upload_size(data, settings, kind="file")
+            if text.strip():
+                enforce_judge_text_guardrails(text, settings, label="passage")
+            return await run_in_threadpool(
+                run_with_judge_reservation,
+                request,
+                lambda: explain_flow.explain(text, data, clean_language(language)),
+            )
         return await run_in_threadpool(explain_flow.explain, text, data, clean_language(language))
 
     @app.post("/api/flows/explain/{explanation_id}/example")
     def example(explanation_id: str, request: Request) -> dict:
-        is_trial = require_access_or_trial(request, settings, allow_trial=True)
-        if is_trial:
+        role = resolve_access(request, settings, allow_trial=True, allow_judge=True)
+        if role == "trial":
             # A real-life example is one counted व्याख्या query.
             return run_with_trial_reservation(request, "explain", lambda: example_flow.example(explanation_id))
+        if role == "judge":
+            return run_with_judge_reservation(request, lambda: example_flow.example(explanation_id), kind="query")
         return example_flow.example(explanation_id)

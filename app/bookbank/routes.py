@@ -18,11 +18,13 @@ from fastapi.responses import JSONResponse
 from app.bookbank.errors import BookBankError
 from app.bookbank.index import BookIndex
 from app.bookbank.trial_scope import OWNER_SCOPE, BookScope, current_scope
-from app.guardrails import enforce_trial_text_guardrails
+from app.guardrails import enforce_judge_text_guardrails, enforce_trial_text_guardrails
+from app.judge import judge_scope_for, run_with_judge_reservation
 from app.settings import Settings
 from app.trial import (
     get_trial_store,
     require_access_or_trial,
+    resolve_access,
     run_with_trial_reservation,
 )
 from pydantic import BaseModel
@@ -51,12 +53,15 @@ def register_bookbank(app: FastAPI, index: BookIndex, settings: Settings) -> Non
 
     @app.get("/api/bookbank/books")
     def list_books(request: Request) -> dict:
-        is_trial = require_access_or_trial(request, settings, allow_trial=True)
+        role = resolve_access(request, settings, allow_trial=True, allow_judge=True)
         purge()
-        if is_trial:
+        if role == "trial":
             store = get_trial_store(request)
             store.check_ip_burst(store.identities_for(request).ip_hash)
             return {"books": index.list_books(trial_scope_for(request))}
+        if role == "judge":
+            index.purge_expired_trial_books(settings.judge_book_ttl_hours)
+            return {"books": index.list_books(judge_scope_for(request))}
         return {"books": index.list_books(OWNER_SCOPE)}
 
     @app.post("/api/bookbank/books")
@@ -66,11 +71,36 @@ def register_bookbank(app: FastAPI, index: BookIndex, settings: Settings) -> Non
         title: str = Form(""),
         language: str = Form(""),
     ) -> dict:
-        is_trial = require_access_or_trial(request, settings, allow_trial=True)
+        role = resolve_access(request, settings, allow_trial=True, allow_judge=True)
         filename = file.filename or "book"
-        if not is_trial:
+        if role == "owner":
             data = file.file.read()
             return index.ingest(filename, data, title=title, language=language)
+        if role == "judge":
+            limit = settings.judge_book_max_bytes
+            data = file.file.read(limit + 1)
+            if len(data) > limit:
+                raise BookBankError(
+                    "judge_file_too_large",
+                    f"Judge mode limits a book upload to {limit // (1024 * 1024)} MB. Use a smaller file.",
+                    413,
+                )
+            if Path(filename).suffix.lower() == ".pdf" and not data.startswith(b"%PDF"):
+                raise BookBankError("invalid_pdf", "The file is not a PDF.", 400)
+            index.purge_expired_trial_books(settings.judge_book_ttl_hours)
+            scope = judge_scope_for(request)
+            return run_with_judge_reservation(
+                request,
+                lambda: index.ingest(
+                    filename,
+                    data,
+                    title=title,
+                    language=language,
+                    trial_owner=scope,
+                    max_chunks=settings.judge_book_max_chunks,
+                ),
+                kind="ingest",
+            )
         store = get_trial_store(request)
         identities = store.identities_for(request)
         store.check_ip_burst(identities.ip_hash)
@@ -108,9 +138,24 @@ def register_bookbank(app: FastAPI, index: BookIndex, settings: Settings) -> Non
 
     @app.post("/api/bookbank/links")
     def index_link(request: Request, body: LinkRequest) -> dict:
-        is_trial = require_access_or_trial(request, settings, allow_trial=True)
-        if not is_trial:
+        role = resolve_access(request, settings, allow_trial=True, allow_judge=True)
+        if role == "owner":
             return index.ingest_link(body.url, title=body.title, language=body.language)
+        if role == "judge":
+            index.purge_expired_trial_books(settings.judge_book_ttl_hours)
+            scope = judge_scope_for(request)
+            return run_with_judge_reservation(
+                request,
+                lambda: index.ingest_link(
+                    body.url,
+                    title=body.title,
+                    language=body.language,
+                    trial_owner=scope,
+                    max_chunks=settings.judge_book_max_chunks,
+                    max_bytes=settings.judge_book_max_bytes,
+                ),
+                kind="ingest",
+            )
         store = get_trial_store(request)
         identities = store.identities_for(request)
         store.check_ip_burst(identities.ip_hash)
@@ -132,26 +177,37 @@ def register_bookbank(app: FastAPI, index: BookIndex, settings: Settings) -> Non
 
     @app.delete("/api/bookbank/books/{book_id}")
     def delete_book(book_id: str, request: Request) -> dict:
-        is_trial = require_access_or_trial(request, settings, allow_trial=True)
-        if is_trial:
+        role = resolve_access(request, settings, allow_trial=True, allow_judge=True)
+        if role == "trial":
             store = get_trial_store(request)
             store.check_ip_burst(store.identities_for(request).ip_hash)
             index.delete(book_id, trial_scope_for(request))
+        elif role == "judge":
+            index.delete(book_id, judge_scope_for(request))
         else:
             index.delete(book_id, OWNER_SCOPE)
         return {"deleted": book_id}
 
     @app.post("/api/bookbank/retrieve")
     def retrieve(request: Request, body: RetrieveRequest) -> dict:
-        is_trial = require_access_or_trial(request, settings, allow_trial=True)
+        role = resolve_access(request, settings, allow_trial=True, allow_judge=True)
         purge()
-        if is_trial:
+        if role == "trial":
             enforce_trial_text_guardrails(body.query, settings, label="search query")
             scope = trial_scope_for(request)
             return run_with_trial_reservation(
                 request,
                 "bookbank",
                 lambda: {"spans": index.retrieve(body.query, scope)},
+            )
+        if role == "judge":
+            enforce_judge_text_guardrails(body.query, settings, label="search query")
+            index.purge_expired_trial_books(settings.judge_book_ttl_hours)
+            scope = judge_scope_for(request)
+            return run_with_judge_reservation(
+                request,
+                lambda: {"spans": index.retrieve(body.query, scope)},
+                kind="query",
             )
         return {"spans": index.retrieve(body.query, OWNER_SCOPE)}
 

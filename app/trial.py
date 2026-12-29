@@ -673,10 +673,27 @@ def get_trial_store(request: Request) -> TrialStore:
     return request.app.state.trial
 
 
-def require_access_or_trial(request: Request, settings: Settings, *, allow_trial: bool) -> bool:
-    """Authorize a route. Returns True if running in trial mode, False if owner mode."""
+def resolve_access(
+    request: Request,
+    settings: Settings,
+    *,
+    allow_trial: bool = False,
+    allow_judge: bool = False,
+) -> str:
+    """Authorize a route. Returns 'owner', 'judge', or 'trial'."""
     if is_owner(request, settings):
-        return False
+        return "owner"
+    judge_store = getattr(request.app.state, "judge", None)
+    if judge_store is not None:
+        from app.judge import JUDGE_COOKIE_NAME
+        if judge_store.verify_cookie(request.cookies.get(JUDGE_COOKIE_NAME)):
+            if not allow_judge:
+                raise BookBankError(
+                    "judge_forbidden",
+                    "This action is not available in judge mode.",
+                    403,
+                )
+            return "judge"
     if not settings.trial_enabled:
         raise BookBankError("unauthorized", "Access secret is required.", 401)
     store = get_trial_store(request)
@@ -689,7 +706,12 @@ def require_access_or_trial(request: Request, settings: Settings, *, allow_trial
             "This action is not available in trial mode. Enter the access secret for full access.",
             403,
         )
-    return True
+    return "trial"
+
+
+def require_access_or_trial(request: Request, settings: Settings, *, allow_trial: bool) -> bool:
+    """Authorize a route. Returns True if running in trial mode, False if owner mode."""
+    return resolve_access(request, settings, allow_trial=allow_trial, allow_judge=False) == "trial"
 
 
 def run_with_trial_reservation(
@@ -778,7 +800,27 @@ def install_api_access_middleware(app: FastAPI, settings: Settings, store: Trial
         if path == "/api" or path.startswith("/api/"):
             if not is_owner(request, settings):
                 method = request.method.upper()
-                if settings.trial_enabled and (method, path) in (
+                judge_store = getattr(request.app.state, "judge", None)
+                from app.judge import JUDGE_COOKIE_NAME, judge_route_allowed
+                if (method, path) in (
+                    ("GET", "/api/judge/status"),
+                    ("POST", "/api/judge/login"),
+                    ("POST", "/api/judge/logout"),
+                ):
+                    pass
+                elif judge_store is not None and judge_store.verify_cookie(request.cookies.get(JUDGE_COOKIE_NAME)):
+                    if not judge_route_allowed(method, path):
+                        return JSONResponse(
+                            status_code=403,
+                            content={
+                                "error": {
+                                    "code": "judge_forbidden",
+                                    "message": "This action is not available in judge mode.",
+                                }
+                            },
+                            headers={"Cache-Control": "no-store"},
+                        )
+                elif settings.trial_enabled and (method, path) in (
                     ("GET", "/api/trial/status"),
                     ("POST", "/api/trial/start"),
                 ):

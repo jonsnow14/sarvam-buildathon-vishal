@@ -15,13 +15,19 @@ from fastapi import FastAPI, Request
 from starlette.concurrency import run_in_threadpool
 
 from app.bookbank.errors import BookBankError
-from app.guardrails import check_trial_upload_size, enforce_trial_text_guardrails
+from app.guardrails import (
+    check_judge_upload_size,
+    check_trial_upload_size,
+    enforce_judge_text_guardrails,
+    enforce_trial_text_guardrails,
+)
+from app.judge import run_with_judge_reservation
 from app.services.image_text import MAX_IMAGE_BYTES
 from app.services.translate import TranslateFlow
 from app.settings import Settings
 from app.trial import (
     get_trial_store,
-    require_access_or_trial,
+    resolve_access,
     run_with_trial_reservation,
 )
 
@@ -115,10 +121,16 @@ async def _read_translate_input(
 def register_translate(app: FastAPI, settings: Settings, flow: TranslateFlow) -> None:
     @app.post("/api/flows/translate")
     async def translate(request: Request) -> dict:
-        is_trial = require_access_or_trial(request, settings, allow_trial=True)
+        role = resolve_access(request, settings, allow_trial=True, allow_judge=True)
+        is_trial = role == "trial"
+        max_upload = (
+            settings.trial_max_upload_bytes
+            if is_trial
+            else (settings.judge_max_upload_bytes if role == "judge" else MAX_IMAGE_BYTES)
+        )
         text, data, target, source = await _read_translate_input(
             request,
-            max_upload_bytes=settings.trial_max_upload_bytes if is_trial else MAX_IMAGE_BYTES,
+            max_upload_bytes=max_upload,
             is_trial=is_trial,
         )
         if is_trial:
@@ -143,5 +155,14 @@ def register_translate(app: FastAPI, settings: Settings, flow: TranslateFlow) ->
                 request,
                 "translate",
                 _do_translate,
+            )
+        if role == "judge":
+            check_judge_upload_size(data, settings, kind="file")
+            if text.strip():
+                enforce_judge_text_guardrails(text, settings, label="passage")
+            return await run_in_threadpool(
+                run_with_judge_reservation,
+                request,
+                lambda: flow.translate(text, data, target, source),
             )
         return await run_in_threadpool(flow.translate, text, data, target, source)

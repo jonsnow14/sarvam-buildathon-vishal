@@ -27,6 +27,7 @@ _INJECTION_PATTERNS = [
     ),
     re.compile(
         r"\b(?:SARVAM_API_KEY|ACCESS_SECRET|INDEX_ENCRYPTION_KEY|TRIAL_SIGNING_KEY|"
+        r"JUDGE_ACCESS_CODE|JUDGE_SIGNING_KEY|"
         r"api[_\s-]?key|environment\s+variables?|\.env\s+file|os\.environ)\b",
         re.IGNORECASE,
     ),
@@ -140,6 +141,44 @@ def enforce_trial_text_guardrails(
     check_injection: bool = True,
 ) -> None:
     check_trial_text_length(text, settings, label=label)
+    if check_injection:
+        check_prompt_injection(text)
+    check_content_safety(text)
+
+
+def check_judge_text_length(text: str, settings: Settings, label: str = "text") -> None:
+    cleaned = (text or "").strip()
+    if len(cleaned) > settings.judge_max_text_chars:
+        raise BookBankError(
+            "judge_input_too_long",
+            f"Judge mode limits {label} to {settings.judge_max_text_chars} characters. "
+            "Please shorten your input and try again.",
+            400,
+        )
+
+
+def check_judge_upload_size(data: bytes | None, settings: Settings, kind: str = "file") -> None:
+    if not data:
+        return
+    limit = settings.judge_max_audio_bytes if kind == "audio" else settings.judge_max_upload_bytes
+    if len(data) > limit:
+        mb = limit / (1024 * 1024)
+        mb_label = f"{mb:.0f} MB" if mb == int(mb) else f"{mb:.1f} MB"
+        raise BookBankError(
+            "judge_file_too_large",
+            f"Judge mode limits uploads to {mb_label}. Please use a smaller file.",
+            413,
+        )
+
+
+def enforce_judge_text_guardrails(
+    text: str,
+    settings: Settings,
+    *,
+    label: str = "text",
+    check_injection: bool = True,
+) -> None:
+    check_judge_text_length(text, settings, label=label)
     if check_injection:
         check_prompt_injection(text)
     check_content_safety(text)

@@ -11,7 +11,8 @@ from starlette.concurrency import run_in_threadpool
 from app.bookbank.errors import BookBankError
 from app.services.speech import VOICES, SarvamSpeech
 from app.settings import Settings, TTS_MODEL
-from app.trial import get_trial_store, require_access_or_trial
+from app.judge import run_with_judge_reservation
+from app.trial import get_trial_store, resolve_access
 
 _MAX_JSON_BYTES = 400_000
 
@@ -19,7 +20,7 @@ _MAX_JSON_BYTES = 400_000
 def register_speech(app: FastAPI, settings: Settings, speech: SarvamSpeech) -> None:
     @app.get("/api/flows/translate/speech/voices")
     def voices(request: Request) -> dict:
-        require_access_or_trial(request, settings, allow_trial=False)
+        resolve_access(request, settings, allow_trial=False, allow_judge=True)
         return {
             "model": TTS_MODEL,
             "languages": {
@@ -30,7 +31,8 @@ def register_speech(app: FastAPI, settings: Settings, speech: SarvamSpeech) -> N
 
     @app.post("/api/flows/translate/speech")
     async def synthesize(request: Request) -> JSONResponse:
-        is_trial = require_access_or_trial(request, settings, allow_trial=True)
+        role = resolve_access(request, settings, allow_trial=True, allow_judge=True)
+        is_trial = role == "trial"
         content_type = request.headers.get("content-type", "").lower()
         if content_type and not content_type.startswith("application/json"):
             raise BookBankError("unsupported_media_type", "Send the translated text as JSON.", 415)
@@ -72,6 +74,14 @@ def register_speech(app: FastAPI, settings: Settings, speech: SarvamSpeech) -> N
             except Exception:
                 store.refund_translation_speech(identities, text_hash, lang)
                 raise
+            return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+        if role == "judge":
+            result = await run_in_threadpool(
+                run_with_judge_reservation,
+                request,
+                lambda: speech.synthesize(fields["text"], fields["language_code"], fields["speaker"]),
+            )
             return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
         result = await run_in_threadpool(

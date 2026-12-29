@@ -188,6 +188,7 @@ class BookIndex:
                 "trial": bool(row["trial_owner"]),
                 "trial_kind": row["trial_kind"] or "",
                 "trial_mine": bool(row["trial_owner"]) and scope.is_trial and scope.owns(row),
+                "judge_mine": bool(row["trial_owner"]) and scope.is_judge and scope.owns(row),
             }
             for row in rows
         ]
@@ -232,6 +233,12 @@ class BookIndex:
                 ).fetchone()
                 if found is not None and scope.is_trial:
                     if not found["trial_owner"] or not scope.owns(found):
+                        if scope.is_judge:
+                            raise BookBankError(
+                                "judge_forbidden",
+                                "Judge access can delete only your own private book or link.",
+                                403,
+                            )
                         raise BookBankError(
                             "trial_forbidden",
                             "Trial mode can delete only your own trial book or link.",
