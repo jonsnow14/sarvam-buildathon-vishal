@@ -562,9 +562,74 @@
       font-size: .88rem;
       color: #1e3a5f;
     }
+
+    #warmup-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(255, 255, 255, 0.9);
+      font-family: Arial, "Noto Sans Devanagari", sans-serif;
+    }
+    #warmup-overlay[hidden] {
+      display: none;
+    }
+    .warmup-card {
+      width: 100%;
+      max-width: 420px;
+      padding: 22px 24px;
+      background: #fff;
+      border: 2px solid var(--button-color);
+      box-shadow: 4px 4px 0 #fff, 5px 5px 0 var(--button-color);
+      text-align: center;
+      color: #1e3a5f;
+    }
+    .warmup-spinner {
+      width: 34px;
+      height: 34px;
+      margin: 0 auto 14px;
+      border: 3px solid #d9e3f0;
+      border-top-color: var(--button-color);
+      border-radius: 50%;
+      animation: warmup-spin .85s linear infinite;
+    }
+    @keyframes warmup-spin {
+      to { transform: rotate(360deg); }
+    }
+    .warmup-title {
+      margin: 0 0 6px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: #1e3a5f;
+    }
+    .warmup-text {
+      margin: 0;
+      font-size: .92rem;
+      line-height: 1.45;
+      color: #2c435f;
+    }
+    #warmup-detail {
+      margin: 10px 0 0;
+      font-size: .82rem;
+      color: #4f647d;
+    }
+    #warmup-detail:empty {
+      display: none;
+    }
   </style>
 </head>
 <body>
+  <div id="warmup-overlay" role="status" aria-live="polite" hidden>
+    <div class="warmup-card">
+      <div class="warmup-spinner" aria-hidden="true"></div>
+      <p class="warmup-title">Warming up…</p>
+      <p class="warmup-text">Warming up, this takes a few seconds… Your request will continue automatically.</p>
+      <p id="warmup-detail"></p>
+    </div>
+  </div>
 
   <div class="shell">
   <div id="trial-banner" role="status" hidden>
@@ -867,7 +932,137 @@
     let accessSecret = "";
     let trialState = { enabled: false, active: false, features: {}, limits: {} };
     let deviceFingerprintPromise = null;
-    const browserFetch = window.fetch.bind(window);
+    const rawFetch = window.fetch.bind(window);
+    const WARMUP_MAX_WAIT_MS = 90000;
+    const WARMUP_BACKOFF_MS = [1500, 2000, 3000, 4000, 5000];
+    let warmupActiveCount = 0;
+
+    function setWarmupOverlay(active, detailText) {
+      const overlay = document.getElementById("warmup-overlay");
+      const detail = document.getElementById("warmup-detail");
+      if (!overlay) return;
+      overlay.hidden = !active;
+      if (detail) {
+        detail.textContent = active && detailText ? detailText : "";
+      }
+    }
+
+    function parseRetryAfterMs(response, payload, attempt) {
+      if (payload && typeof payload.retry_after === "number" && payload.retry_after > 0) {
+        return Math.min(5000, Math.max(1000, Math.round(payload.retry_after * 1000)));
+      }
+      const header = response && response.headers ? response.headers.get("Retry-After") : null;
+      if (header) {
+        const secs = Number(header);
+        if (Number.isFinite(secs) && secs > 0) {
+          return Math.min(5000, Math.max(1000, Math.round(secs * 1000)));
+        }
+      }
+      return WARMUP_BACKOFF_MS[Math.min(attempt, WARMUP_BACKOFF_MS.length - 1)];
+    }
+
+    async function inspectWarmupResponse(response) {
+      const status = response.status;
+      const contentType = (response.headers.get("content-type") || "").toLowerCase();
+      if (contentType.includes("text/html")) {
+        return { retry: true, payload: null };
+      }
+      if (status === 503) {
+        if (contentType.includes("application/json")) {
+          try {
+            const payload = await response.clone().json();
+            if (payload && payload.error === "startup_failed") {
+              return { retry: false, payload };
+            }
+            if (payload && payload.error && typeof payload.error === "object" && payload.error.code) {
+              return { retry: false, payload };
+            }
+            return { retry: true, payload };
+          } catch (_) {
+            return { retry: true, payload: null };
+          }
+        }
+        return { retry: true, payload: null };
+      }
+      if (status === 502 || status === 504) {
+        if (contentType.includes("application/json")) {
+          try {
+            const payload = await response.clone().json();
+            if (payload && payload.error && typeof payload.error === "object" && payload.error.code) {
+              return { retry: false, payload };
+            }
+            if (payload && payload.error === "warming_up") {
+              return { retry: true, payload };
+            }
+          } catch (_) {}
+        }
+        return { retry: true, payload: null };
+      }
+      return { retry: false, payload: null };
+    }
+
+    async function browserFetch(input, options = {}) {
+      const url = typeof input === "string" ? input : (input && input.url) || "";
+      const retryable = url.startsWith("/api/") || url === "/access-config" || url === "/ready";
+      if (!retryable) {
+        return rawFetch(input, options);
+      }
+      const startedAt = Date.now();
+      let attempt = 0;
+      let showedOverlay = false;
+      try {
+        while (true) {
+          let response = null;
+          let networkErr = null;
+          try {
+            response = await rawFetch(input, options);
+          } catch (err) {
+            networkErr = err;
+          }
+
+          let shouldRetry = false;
+          let waitMs = WARMUP_BACKOFF_MS[Math.min(attempt, WARMUP_BACKOFF_MS.length - 1)];
+
+          if (networkErr) {
+            shouldRetry = true;
+          } else if (response) {
+            const check = await inspectWarmupResponse(response);
+            shouldRetry = check.retry;
+            if (shouldRetry) {
+              waitMs = parseRetryAfterMs(response, check.payload, attempt);
+            }
+          }
+
+          if (!shouldRetry) {
+            return response;
+          }
+
+          const elapsed = Date.now() - startedAt;
+          if (elapsed + waitMs > WARMUP_MAX_WAIT_MS) {
+            if (networkErr) throw networkErr;
+            return response;
+          }
+
+          if (!showedOverlay) {
+            showedOverlay = true;
+            warmupActiveCount += 1;
+          }
+          const secs = Math.floor(elapsed / 1000);
+          const detail = secs >= 3 ? "Still waking up (" + secs + "s)…" : "";
+          setWarmupOverlay(true, detail);
+
+          attempt += 1;
+          await new Promise((resolve) => setTimeout(resolve, waitMs));
+        }
+      } finally {
+        if (showedOverlay) {
+          warmupActiveCount = Math.max(0, warmupActiveCount - 1);
+          if (warmupActiveCount === 0) {
+            setWarmupOverlay(false, "");
+          }
+        }
+      }
+    }
 
     function simpleFallbackHash(text) {
       let h1 = 0xdeadbeef, h2 = 0x41c6ce57;

@@ -101,6 +101,10 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    @app.get("/ready")
+    def ready() -> dict[str, bool]:
+        return {"ready": True}
+
     @app.get("/")
     def index() -> FileResponse:
         return FileResponse(STATIC_PAGE)
