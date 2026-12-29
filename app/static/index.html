@@ -441,11 +441,99 @@
       box-shadow: 4px 4px 0 #fff, 5px 5px 0 var(--button-color);
     }
     :focus-visible { outline: 3px solid var(--button-color); outline-offset: 4px; }
+
+    #trial-banner {
+      width: 100%;
+      max-width: 960px;
+      margin: 0 0 16px;
+      padding: 10px 14px;
+      border: 1px solid var(--button-color);
+      background: #fff;
+      font-family: Arial, "Noto Sans Devanagari", sans-serif;
+      font-size: .88rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .trial-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      background: var(--button-color);
+      color: #fff;
+      font-weight: 700;
+      font-size: .8rem;
+      letter-spacing: .02em;
+    }
+    .trial-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .trial-pill {
+      padding: 2px 8px;
+      border: 1px solid var(--button-color);
+      background: #f4f7fb;
+      color: #1e3a5f;
+      font-size: .82rem;
+    }
+    .trial-pill.used {
+      border-color: #999;
+      background: #f2f2f2;
+      color: #555;
+      text-decoration: line-through;
+    }
+    #trial-banner button {
+      padding: .35rem .7rem;
+      font-size: .82rem;
+    }
+    #trial-access-box {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid #ccc;
+      font-family: Arial, "Noto Sans Devanagari", sans-serif;
+    }
+    #trial-access-box p {
+      margin: 6px 0 0;
+      font-size: .85rem;
+      color: #333;
+    }
+    .trial-book-label {
+      display: inline-block;
+      margin-right: 6px;
+      padding: 1px 6px;
+      border: 1px solid var(--button-color);
+      color: #1e3a5f;
+      background: #f4f7fb;
+      font-size: .78rem;
+      font-weight: 700;
+    }
+    .trial-feature-note {
+      margin: 8px 0 12px;
+      padding: 8px 10px;
+      border-left: 3px solid var(--button-color);
+      background: #f4f7fb;
+      font-family: Arial, "Noto Sans Devanagari", sans-serif;
+      font-size: .88rem;
+      color: #1e3a5f;
+    }
   </style>
 </head>
 <body>
 
   <div class="shell">
+  <div id="trial-banner" role="status" hidden>
+    <div class="trial-pills">
+      <span class="trial-badge">Trial mode</span>
+      <span class="trial-pill" id="trial-pill-bookbank">Book search: 5 of 5 left</span>
+      <span class="trial-pill" id="trial-pill-situation">परिस्थिति: 5 of 5 left</span>
+      <span class="trial-pill" id="trial-pill-explain">व्याख्या: 5 of 5 left</span>
+      <span class="trial-pill" id="trial-pill-translate">अनुवाद: 5 of 5 left</span>
+    </div>
+    <button type="button" id="trial-unlock-btn">Enter access secret</button>
+  </div>
   <nav id="inner-nav" aria-label="Page navigation" hidden>
     <a href="#/" id="back-home">← Back to home</a>
     <a href="#/about">विद्यामित्र — How it works</a>
@@ -497,11 +585,16 @@
       <button type="submit">Unlock</button>
       <p id="access-message" role="status"></p>
     </form>
+    <div id="trial-access-box" hidden>
+      <button type="button" id="trial-start-btn">Try it free (5 queries per page)</button>
+      <p>Test each page without an access secret: 5 queries per page for book search, परिस्थिति, व्याख्या, and अनुवाद (each translation with default-voice audio). On विद्यामित्र you can also add 1 PDF (max 1,500 chunks) and 1 public link, visible only to you. Limited to one trial machine.</p>
+    </div>
   </section>
 
   <section id="book-bank" class="feature" hidden>
     <fieldset>
       <legend>विद्यामित्र</legend>
+      <p id="trial-note-bookbank" class="trial-feature-note" hidden></p>
       <p>Add a PDF copy of a book, a UTF-8 text file, or a public http(s) link. A scanned PDF is read with Document AI. Search returns passages from every indexed source.</p>
       <form id="upload-form">
         <label>Title <input id="book-title" name="title" type="text"></label>
@@ -514,6 +607,7 @@
         <button type="submit">Index link</button>
       </form>
       <p id="book-message"></p>
+      <p id="trial-upload-status" class="trial-feature-note" hidden></p>
       <ul id="book-list"></ul>
       <form id="search-form">
         <label>Search <input id="book-query" name="query" type="text"></label>
@@ -526,6 +620,7 @@
   <section id="situation" class="feature" hidden>
     <fieldset>
       <legend>परिस्थिति (paristhiti)</legend>
+      <p id="trial-note-situation" class="trial-feature-note" hidden></p>
       <p>Dictate a day-to-day situation, confusion, or doubt, up to 28 seconds. Check the transcript and edit it before sending. The answer relates your situation to an indexed book and quotes it, so you can read further. If no book is close enough, the answer comes from model knowledge and says so.</p>
       <button type="button" id="record-start">Record</button>
       <button type="button" id="record-stop" disabled>Stop</button>
@@ -547,6 +642,7 @@
   <section id="explain" class="feature" hidden>
     <fieldset>
       <legend>व्याख्या (vyākhyā)</legend>
+      <p id="trial-note-explain" class="trial-feature-note" hidden></p>
       <p>Paste a citation or passage, or upload a photo of one page (JPEG, PNG, TIFF, or a one-page PDF). The explanation uses only that text. It does not search the book index, and it leaves out real-life examples. After the explanation appears, you can ask for a real-life example.</p>
       <label for="explain-text">Passage</label>
       <textarea id="explain-text" rows="5" placeholder="Paste the passage to explain."></textarea>
@@ -572,6 +668,7 @@
   <section id="translate" class="feature" hidden>
     <fieldset>
       <legend>अनुवाद (anuvāda)</legend>
+      <p id="trial-note-translate" class="trial-feature-note" hidden></p>
       <p>Paste a passage of up to 8,000 characters, or add one page by taking a photo, uploading an image or PDF, or pasting a screenshot. Sarvam Vision extracts the text from images, Sarvam Translate translates it into the language you choose, and Sarvam Text to Speech creates audio of the translation in supported languages. Translation uses only the text you supply and does not search the book index.</p>
       <form id="translate-form">
         <label for="translate-text">Passage</label>
@@ -709,15 +806,198 @@
   </div>
   <script>
     let accessSecret = "";
+    let trialState = { enabled: false, active: false, features: {}, limits: {} };
+    let deviceFingerprintPromise = null;
     const browserFetch = window.fetch.bind(window);
+
+    function simpleFallbackHash(text) {
+      let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return (h2 >>> 0).toString(16).padStart(8, "0") + (h1 >>> 0).toString(16).padStart(8, "0") +
+        ((h1 ^ h2) >>> 0).toString(16).padStart(8, "0") + ((h1 + h2) >>> 0).toString(16).padStart(8, "0");
+    }
+
+    async function getDeviceFingerprint() {
+      if (!deviceFingerprintPromise) {
+        deviceFingerprintPromise = (async () => {
+          const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (_) { return ""; } })();
+          const traits = [
+            navigator.userAgent || "",
+            navigator.language || "",
+            (navigator.languages || []).join(","),
+            String(screen.width || 0) + "x" + String(screen.height || 0) + "x" + String(screen.colorDepth || 0),
+            tz,
+            String(navigator.hardwareConcurrency || ""),
+            String(navigator.deviceMemory || ""),
+            navigator.platform || "",
+            String(navigator.maxTouchPoints || 0),
+          ].join("|");
+          try {
+            if (window.crypto && window.crypto.subtle) {
+              const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(traits));
+              return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+            }
+          } catch (_) {}
+          return simpleFallbackHash(traits);
+        })();
+      }
+      return deviceFingerprintPromise;
+    }
+
+    function isTrialActive() {
+      return Boolean(trialState.active && !accessSecret);
+    }
+
+    function trialRemaining(info) {
+      if (!info) return 0;
+      if (typeof info.remaining === "number") return info.remaining;
+      return info.used ? 0 : 1;
+    }
+
+    function trialLimit(info) {
+      return (info && info.limit) || trialState.queries_per_feature || 5;
+    }
+
+    function updateTrialPill(id, label, info) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      const left = trialRemaining(info);
+      el.textContent = label + ": " + (left > 0 ? left + " of " + trialLimit(info) + " left" : "Used up");
+      el.classList.toggle("used", left <= 0);
+    }
+
+    function applyTrialUi() {
+      const active = isTrialActive();
+      const banner = document.getElementById("trial-banner");
+      if (banner) banner.hidden = !active;
+      const f = trialState.features || {};
+      const limits = trialState.limits || {};
+      const uploads = trialState.uploads || {};
+      updateTrialPill("trial-pill-bookbank", "Book search", f.bookbank);
+      updateTrialPill("trial-pill-situation", "परिस्थिति", f.situation);
+      updateTrialPill("trial-pill-explain", "व्याख्या", f.explain);
+      updateTrialPill("trial-pill-translate", "अनुवाद", f.translate);
+
+      // Book index: trial users may add 1 PDF and 1 public link (private to their machine).
+      const uploadForm = document.getElementById("upload-form");
+      const linkForm = document.getElementById("link-form");
+      if (uploadForm) uploadForm.hidden = false;
+      if (linkForm) linkForm.hidden = false;
+      const fileInput = document.getElementById("book-file");
+      if (fileInput) fileInput.accept = active ? ".pdf,application/pdf" : ".txt,.pdf,text/plain,application/pdf";
+      const pdfLeft = !active || trialRemaining(uploads.book_pdf) > 0;
+      const linkLeft = !active || trialRemaining(uploads.book_link) > 0;
+      if (uploadForm) uploadForm.querySelectorAll("input, button").forEach((el) => { el.disabled = !pdfLeft; });
+      if (linkForm) linkForm.querySelectorAll("input, button").forEach((el) => { el.disabled = !linkLeft; });
+      const uploadStatus = document.getElementById("trial-upload-status");
+      if (uploadStatus) {
+        uploadStatus.hidden = !active;
+        const maxChunks = limits.book_max_chunks || 1500;
+        const mb = Math.round((limits.book_max_bytes || 20971520) / (1024 * 1024));
+        uploadStatus.textContent = "Trial uploads (private to you): 1 PDF (max " + maxChunks + " chunks, " + mb + " MB) — "
+          + (pdfLeft ? "available" : "used") + " · 1 public link — " + (linkLeft ? "available" : "used")
+          + ". Trial books are removed after " + (limits.book_ttl_hours || 24) + " hours.";
+      }
+
+      const bookLeft = trialRemaining(f.bookbank);
+      const bookUsed = active && bookLeft <= 0;
+      const searchBtn = document.querySelector('#search-form button[type="submit"]');
+      if (searchBtn) searchBtn.disabled = bookUsed;
+      const bookNote = document.getElementById("trial-note-bookbank");
+      if (bookNote) {
+        bookNote.hidden = !active;
+        bookNote.textContent = bookUsed
+          ? "Trial book searches used up (0 of " + trialLimit(f.bookbank) + " left). Enter the access secret for unlimited searches."
+          : "Trial mode: " + bookLeft + " of " + trialLimit(f.bookbank) + " free book searches left. Search covers the shared books plus your own trial book and link.";
+      }
+
+      // Situation
+      const sitLeft = trialRemaining(f.situation);
+      const sitUsed = active && sitLeft <= 0;
+      const recStart = document.getElementById("record-start");
+      const clipFile = document.getElementById("clip-file");
+      const sitSend = document.getElementById("situation-send");
+      if (recStart) recStart.disabled = sitUsed;
+      if (clipFile) clipFile.disabled = sitUsed;
+      if (sitSend) sitSend.disabled = sitUsed;
+      const sitNote = document.getElementById("trial-note-situation");
+      if (sitNote) {
+        sitNote.hidden = !active;
+        sitNote.textContent = sitUsed
+          ? "Trial परिस्थिति queries used up (0 left). Enter the access secret for unlimited queries."
+          : "Trial mode: " + sitLeft + " of " + trialLimit(f.situation) + " free परिस्थिति queries left (one dictation per query; up to 1,500 characters or a 30s / 2 MB audio clip).";
+      }
+
+      // Explain
+      const expLeft = trialRemaining(f.explain);
+      const expUsed = active && expLeft <= 0;
+      const expSend = document.getElementById("explain-send");
+      const exSend = document.getElementById("example-send");
+      if (expSend) expSend.disabled = expUsed;
+      if (exSend && active && explanationId) exSend.hidden = expUsed;
+      const expNote = document.getElementById("trial-note-explain");
+      if (expNote) {
+        expNote.hidden = !active;
+        expNote.textContent = expUsed
+          ? "Trial व्याख्या queries used up (0 left). Enter the access secret for unlimited explanations and examples."
+          : "Trial mode: " + expLeft + " of " + trialLimit(f.explain) + " free व्याख्या queries left (a real-life example counts as one query; up to 1,500 characters or a 2 MB single-page upload).";
+      }
+
+      // Translate
+      const trLeft = trialRemaining(f.translate);
+      const trUsed = active && trLeft <= 0;
+      const trSend = document.getElementById("translate-send");
+      const trEdit = document.getElementById("translate-edit");
+      const trVoiceField = document.getElementById("translate-voice-field");
+      if (trSend && !translationBusy) trSend.disabled = trUsed;
+      if (trEdit && active) trEdit.hidden = trUsed;
+      if (trVoiceField && active) trVoiceField.hidden = true;
+      const trNote = document.getElementById("trial-note-translate");
+      if (trNote) {
+        trNote.hidden = !active;
+        trNote.textContent = trUsed
+          ? "Trial अनुवाद queries used up (0 left). Enter the access secret for more translations or voice options."
+          : "Trial mode: " + trLeft + " of " + trialLimit(f.translate) + " free अनुवाद translations left (retranslating edited text counts as one; each includes default-voice audio; up to 1,500 characters or 2 MB upload).";
+      }
+    }
+
+    async function refreshTrialStatus() {
+      if (accessSecret) {
+        trialState = { enabled: false, active: false, features: {}, limits: {} };
+        applyTrialUi();
+        return;
+      }
+      try {
+        const fp = await getDeviceFingerprint();
+        const res = await browserFetch("/api/trial/status", {
+          credentials: "same-origin",
+          headers: { "X-Device-Fingerprint": fp },
+        });
+        if (res.ok) {
+          trialState = await res.json();
+          const trialBox = document.getElementById("trial-access-box");
+          if (trialBox) trialBox.hidden = !trialState.enabled;
+          applyTrialUi();
+        }
+      } catch (_) {}
+    }
 
     async function apiFetch(input, options = {}) {
       if (typeof input === "string" && input.startsWith("/api/")) {
         const headers = new Headers(options.headers || {});
         if (accessSecret) {
           headers.set("X-Access-Secret", accessSecret);
+        } else {
+          const fp = await getDeviceFingerprint();
+          headers.set("X-Device-Fingerprint", fp);
         }
-        const response = await browserFetch(input, { ...options, headers });
+        const response = await browserFetch(input, { ...options, headers, credentials: "same-origin" });
         if (response.status === 401) {
           document.querySelector("#access-panel").hidden = false;
         }
@@ -748,7 +1028,13 @@
       for (const book of payload.books) {
         const item = document.createElement("li");
         const where = book.source_url ? " — " + book.source_url : "";
-        item.textContent = book.title + " — " + book.chunk_count + " chunks — " + book.source_kind + where + " ";
+        if (book.trial && book.trial_mine) {
+          const tag = document.createElement("span");
+          tag.className = "trial-book-label";
+          tag.textContent = book.trial_kind === "link" ? "Your trial link" : "Your trial book";
+          item.append(tag);
+        }
+        item.append(document.createTextNode(book.title + " — " + book.chunk_count + " chunks — " + book.source_kind + where + " "));
         const button = document.createElement("button");
         button.type = "button";
         button.textContent = "Delete";
@@ -762,6 +1048,7 @@
           message.textContent = "Deleted " + book.title + ".";
           refreshBooks();
         });
+        if (isTrialActive() && !(book.trial && book.trial_mine)) button.hidden = true;
         item.append(button);
         list.append(item);
       }
@@ -789,6 +1076,7 @@
       message.textContent = "Indexed " + payload.title + " (" + payload.chunk_count + " chunks, " + payload.source_kind + ").";
       document.querySelector("#upload-form").reset();
       refreshBooks();
+      if (isTrialActive()) void refreshTrialStatus();
     });
 
     document.querySelector("#link-form").addEventListener("submit", async (event) => {
@@ -808,6 +1096,7 @@
       message.textContent = "Indexed " + payload.title + " (" + payload.chunk_count + " chunks, " + payload.source_kind + ").";
       document.querySelector("#link-form").reset();
       refreshBooks();
+      if (isTrialActive()) void refreshTrialStatus();
     });
 
     document.querySelector("#search-form").addEventListener("submit", async (event) => {
@@ -825,6 +1114,7 @@
       }
       message.textContent = "";
       results.replaceChildren();
+      if (isTrialActive()) void refreshTrialStatus();
       if (payload.spans.length === 0) {
         const item = document.createElement("li");
         item.textContent = "No passage scored at or above the cutoff.";
@@ -1097,7 +1387,8 @@
       passageBlock.hidden = payload.source !== "image";
       document.querySelector("#explain-passage").textContent = payload.source === "image" ? payload.passage : "";
       document.querySelector("#explain-output").textContent = payload.explanation;
-      exampleSend.hidden = false;
+      exampleSend.hidden = isTrialActive() && trialRemaining((trialState.features || {}).explain) <= 0;
+      if (isTrialActive()) void refreshTrialStatus();
       explainMessage.textContent = "";
     });
 
@@ -1280,7 +1571,7 @@
       };
       void generateTranslationAudio();
       // Loading the voice list is independent and must not delay audio generation.
-      void loadTranslationVoices(currentTranslationAudio, payload.target_language_code);
+      if (!isTrialActive()) { void loadTranslationVoices(currentTranslationAudio, payload.target_language_code); }
     }
 
     translationAudioPlay.addEventListener("click", () => {
@@ -1682,11 +1973,13 @@
             })
           });
         }
-        const payload = await response.json();
+        let payload = null;
+        try { payload = await response.json(); } catch (_) {}
         if (!response.ok) {
           translateMessage.textContent = payload && payload.error && payload.error.message
             ? payload.error.message
-            : "The request failed.";
+            : "The translation request could not be completed (status " + response.status + ").";
+          if (isTrialActive()) void refreshTrialStatus();
           return;
         }
         if (file) {
@@ -1702,7 +1995,8 @@
           (file ? "Text read from the page" : "Source text") + " — " + payload.source_language +
           (payload.source_detected ? " (detected)" : "");
         document.querySelector("#translate-target-heading").textContent = "Translation — " + payload.target_language;
-        translateEdit.hidden = false;
+        translateEdit.hidden = isTrialActive() && trialRemaining((trialState.features || {}).translate) <= 0;
+        if (isTrialActive()) void refreshTrialStatus();
         translateEdit.textContent = file ? "Edit extracted text" : "Edit source text";
         translateResult.hidden = false;
         translateMessage.textContent = "";
@@ -1799,6 +2093,8 @@
         accessInput.value = "";
         accessMessage.textContent = "";
         accessPanel.hidden = true;
+        trialState = { enabled: false, active: false, features: {}, limits: {} };
+        applyTrialUi();
         await refreshBooks();
       } catch (_) {
         accessSecret = "";
@@ -1806,11 +2102,55 @@
       }
     });
 
+    const trialStartBtn = document.querySelector("#trial-start-btn");
+    if (trialStartBtn) {
+      trialStartBtn.addEventListener("click", async () => {
+        accessMessage.textContent = "Starting free trial…";
+        try {
+          const fp = await getDeviceFingerprint();
+          const response = await browserFetch("/api/trial/start", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "X-Device-Fingerprint": fp },
+          });
+          let payload = null;
+          try { payload = await response.json(); } catch (_) {}
+          if (!response.ok) {
+            accessMessage.textContent = payload && payload.error && payload.error.message
+              ? payload.error.message
+              : "Could not start the free trial. Try again.";
+            return;
+          }
+          trialState = payload;
+          accessMessage.textContent = "";
+          accessPanel.hidden = true;
+          applyTrialUi();
+          await refreshBooks();
+        } catch (_) {
+          accessMessage.textContent = "Could not start the free trial. Check your connection and try again.";
+        }
+      });
+    }
+
+    const trialUnlockBtn = document.querySelector("#trial-unlock-btn");
+    if (trialUnlockBtn) {
+      trialUnlockBtn.addEventListener("click", () => {
+        accessPanel.hidden = false;
+        accessInput.focus();
+      });
+    }
+
     browserFetch("/access-config")
       .then((response) => response.json())
-      .then((config) => {
+      .then(async (config) => {
         if (config.required) {
-          accessPanel.hidden = false;
+          await refreshTrialStatus();
+          if (trialState.active) {
+            accessPanel.hidden = true;
+            await refreshBooks();
+          } else {
+            accessPanel.hidden = false;
+          }
         } else {
           refreshBooks();
         }

@@ -28,6 +28,7 @@ from app.services.situation import SarvamGenerator, SituationFlow
 from app.services.translate import SarvamTranslator, TranslateFlow
 from app.services.translate_routes import register_translate
 from app.settings import Settings, get_settings
+from app.trial import TrialStore, register_trial_routes
 
 STATIC_PAGE = Path(__file__).resolve().parent / "static" / "index.html"
 
@@ -46,6 +47,7 @@ def create_app(
     resolved = settings if settings is not None else get_settings()
     app = FastAPI(title="विद्यामित्र (vidyāmitra)")
     app.state.settings = resolved
+    app.state.trial = TrialStore(resolved)
     app.state.sarvam = build_client(resolved)
     app.state.bookbank = BookIndex(
         resolved,
@@ -72,6 +74,7 @@ def create_app(
         chat,
     )
     register_errors(app)
+    register_trial_routes(app, resolved, app.state.trial)
     register_bookbank(app, app.state.bookbank, resolved)
     register_situation(
         app,

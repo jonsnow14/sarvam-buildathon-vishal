@@ -45,7 +45,7 @@ def validate_public_http_url(url: str) -> str:
     return urlunparse((parsed.scheme, parsed.netloc, path, "", parsed.query, ""))
 
 
-def fetch_url(url: str) -> Fetched:
+def fetch_url(url: str, max_bytes: int | None = None) -> Fetched:
     current = validate_public_http_url(url)
     try:
         with httpx.Client(timeout=20.0, follow_redirects=False) as client:
@@ -71,7 +71,7 @@ def fetch_url(url: str) -> Fetched:
                             f"The link returned HTTP {response.status_code}.",
                             502,
                         )
-                    body = _read_limited(response)
+                    body = _read_limited(response, max_bytes)
                     content_type = response.headers.get("content-type", "")
                     return Fetched(str(response.url), body, content_type)
     except BookBankError:
@@ -126,12 +126,19 @@ def _assert_public(hostname: str) -> None:
             raise BookBankError("blocked_url", "That address cannot be indexed.", 400)
 
 
-def _read_limited(response: httpx.Response) -> bytes:
+def _read_limited(response: httpx.Response, max_bytes: int | None = None) -> bytes:
     chunks: list[bytes] = []
     size = 0
     for chunk in response.iter_bytes():
         size += len(chunk)
-        if size > MAX_UPLOAD_BYTES:
+        limit = MAX_UPLOAD_BYTES if max_bytes is None else min(MAX_UPLOAD_BYTES, max_bytes)
+        if size > limit:
+            if max_bytes is not None and limit == max_bytes and max_bytes < MAX_UPLOAD_BYTES:
+                raise BookBankError(
+                    "trial_file_too_large",
+                    f"Trial mode limits a linked file to {max_bytes // (1024 * 1024)} MB.",
+                    413,
+                )
             raise BookBankError("file_too_large", "The link is larger than 25 MB.", 400)
         chunks.append(chunk)
     body = b"".join(chunks)
