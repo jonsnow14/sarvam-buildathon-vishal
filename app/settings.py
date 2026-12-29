@@ -94,6 +94,20 @@ class Settings:
     trial_max_audio_bytes: int = 2 * 1024 * 1024
     trial_max_output_tokens: int = 512
     trusted_proxy_hops: int = 1
+    judge_access_code: str = ""
+    judge_signing_key: str = ""
+    judge_expires_at: str = ""
+    judge_daily_cap: int = 500
+    judge_daily_ingest_cap: int = 20
+    judge_session_days: int = 7
+    judge_login_max_failures: int = 5
+    judge_login_window_sec: int = 900
+    judge_book_max_bytes: int = 20 * 1024 * 1024
+    judge_book_max_chunks: int = 1500
+    judge_book_ttl_hours: int = 24
+    judge_max_text_chars: int = 8000
+    judge_max_upload_bytes: int = 20 * 1024 * 1024
+    judge_max_audio_bytes: int = 10 * 1024 * 1024
 
 
 def get_settings() -> Settings:
@@ -122,4 +136,18 @@ def get_settings() -> Settings:
         trial_max_audio_bytes=_env_int("TRIAL_MAX_AUDIO_BYTES", 2 * 1024 * 1024, minimum=1024),
         trial_max_output_tokens=_env_int("TRIAL_MAX_OUTPUT_TOKENS", 512, minimum=64),
         trusted_proxy_hops=_env_int("TRUSTED_PROXY_HOPS", 1, minimum=0),
+        judge_access_code=os.environ.get("JUDGE_ACCESS_CODE", "").strip(),
+        judge_signing_key=os.environ.get("JUDGE_SIGNING_KEY", "").strip(),
+        judge_expires_at=os.environ.get("JUDGE_EXPIRES_AT", "").strip(),
+        judge_daily_cap=_env_int("JUDGE_DAILY_CAP", 500, minimum=1),
+        judge_daily_ingest_cap=_env_int("JUDGE_DAILY_INGEST_CAP", 20, minimum=1),
+        judge_session_days=_env_int("JUDGE_SESSION_DAYS", 7, minimum=1),
+        judge_login_max_failures=_env_int("JUDGE_LOGIN_MAX_FAILURES", 5, minimum=1),
+        judge_login_window_sec=_env_int("JUDGE_LOGIN_WINDOW_SEC", 900, minimum=60),
+        judge_book_max_bytes=_env_int("JUDGE_BOOK_MAX_BYTES", 20 * 1024 * 1024, minimum=1024),
+        judge_book_max_chunks=_env_int("JUDGE_BOOK_MAX_CHUNKS", 1500, minimum=1),
+        judge_book_ttl_hours=_env_int("JUDGE_BOOK_TTL_HOURS", 24, minimum=1),
+        judge_max_text_chars=_env_int("JUDGE_MAX_TEXT_CHARS", 8000, minimum=100),
+        judge_max_upload_bytes=_env_int("JUDGE_MAX_UPLOAD_BYTES", 20 * 1024 * 1024, minimum=1024),
+        judge_max_audio_bytes=_env_int("JUDGE_MAX_AUDIO_BYTES", 10 * 1024 * 1024, minimum=1024),
     )

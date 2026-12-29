@@ -500,6 +500,49 @@
       font-size: .85rem;
       color: #333;
     }
+    #judge-banner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 0 0 14px;
+      padding: 8px 12px;
+      border: 1px solid #1e3a5f;
+      background: #fff;
+      font-family: Arial, "Noto Sans Devanagari", sans-serif;
+      font-size: .88rem;
+    }
+    #judge-banner[hidden] {
+      display: none;
+    }
+    .judge-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      background: #1e3a5f;
+      color: #fff;
+      font-weight: 700;
+      font-size: .82rem;
+    }
+    .judge-note {
+      color: #1e3a5f;
+      font-size: .84rem;
+    }
+    #judge-banner button {
+      padding: .35rem .7rem;
+      font-size: .82rem;
+    }
+    #judge-access-box {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid #ccc;
+      font-family: Arial, "Noto Sans Devanagari", sans-serif;
+    }
+    #judge-access-box p {
+      margin: 6px 0 0;
+      font-size: .85rem;
+      color: #333;
+    }
     .trial-book-label {
       display: inline-block;
       margin-right: 6px;
@@ -533,6 +576,13 @@
       <span class="trial-pill" id="trial-pill-translate">अनुवाद: 5 of 5 left</span>
     </div>
     <button type="button" id="trial-unlock-btn">Enter access secret</button>
+  </div>
+  <div id="judge-banner" role="status" hidden>
+    <div class="trial-pills">
+      <span class="judge-badge">Judge access</span>
+      <span class="judge-note">Full access to all pages and voices · Your uploaded books stay private</span>
+    </div>
+    <button type="button" id="judge-logout-btn">Sign out</button>
   </div>
   <nav id="inner-nav" aria-label="Page navigation" hidden>
     <a href="#/" id="back-home">← Back to home</a>
@@ -585,6 +635,15 @@
       <button type="submit">Unlock</button>
       <p id="access-message" role="status"></p>
     </form>
+    <div id="judge-access-box" hidden>
+      <form id="judge-form">
+        <label for="judge-code">Judge access</label>
+        <input id="judge-code" type="password" autocomplete="off" placeholder="Enter judge code" required>
+        <button type="submit">Enter as judge</button>
+        <p id="judge-message" role="status"></p>
+      </form>
+      <p>Judges get full access to all four pages, all voices, Retranslate, व्याख्या examples, and private PDF/link uploads.</p>
+    </div>
     <div id="trial-access-box" hidden>
       <button type="button" id="trial-start-btn">Try it free (5 queries per page)</button>
       <p>Test each page without an access secret: 5 queries per page for book search, परिस्थिति, व्याख्या, and अनुवाद (each translation with default-voice audio). On विद्यामित्र you can also add 1 PDF (max 1,500 chunks) and 1 public link, visible only to you. Limited to one trial machine.</p>
@@ -850,8 +909,57 @@
       return deviceFingerprintPromise;
     }
 
+    let judgeState = { enabled: false, expired: false, active: false };
+
+    function isJudgeActive() {
+      return Boolean(judgeState && judgeState.active && !accessSecret);
+    }
+
     function isTrialActive() {
-      return Boolean(trialState.active && !accessSecret);
+      return Boolean(trialState.active && !accessSecret && !isJudgeActive());
+    }
+
+    function applyJudgeUi() {
+      const active = isJudgeActive();
+      const banner = document.getElementById("judge-banner");
+      if (banner) banner.hidden = !active;
+      const judgeBox = document.getElementById("judge-access-box");
+      if (judgeBox && (judgeState.enabled || judgeState.expired)) {
+        judgeBox.hidden = false;
+      }
+    }
+
+    function extractJudgeCodeFromHash() {
+      const hash = window.location.hash || "";
+      const match = hash.match(/^#\/judge=([^&#]+)$/);
+      if (!match) return "";
+      let code = "";
+      try {
+        code = decodeURIComponent(match[1]).trim();
+      } catch (_) {
+        code = match[1].trim();
+      }
+      try {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search + "#/");
+      } catch (_) {
+        window.location.hash = "#/";
+      }
+      return code;
+    }
+
+    async function refreshJudgeStatus() {
+      if (accessSecret) {
+        judgeState = { enabled: false, expired: false, active: false };
+        applyJudgeUi();
+        return;
+      }
+      try {
+        const res = await browserFetch("/api/judge/status", { credentials: "same-origin" });
+        if (res.ok) {
+          judgeState = await res.json();
+          applyJudgeUi();
+        }
+      } catch (_) {}
     }
 
     function trialRemaining(info) {
@@ -1028,10 +1136,14 @@
       for (const book of payload.books) {
         const item = document.createElement("li");
         const where = book.source_url ? " — " + book.source_url : "";
-        if (book.trial && book.trial_mine) {
+        if (book.trial && (book.trial_mine || book.judge_mine)) {
           const tag = document.createElement("span");
           tag.className = "trial-book-label";
-          tag.textContent = book.trial_kind === "link" ? "Your trial link" : "Your trial book";
+          if (isJudgeActive() || book.judge_mine) {
+            tag.textContent = book.trial_kind === "link" ? "Your judge link" : "Your judge book";
+          } else {
+            tag.textContent = book.trial_kind === "link" ? "Your trial link" : "Your trial book";
+          }
           item.append(tag);
         }
         item.append(document.createTextNode(book.title + " — " + book.chunk_count + " chunks — " + book.source_kind + where + " "));
@@ -1048,7 +1160,7 @@
           message.textContent = "Deleted " + book.title + ".";
           refreshBooks();
         });
-        if (isTrialActive() && !(book.trial && book.trial_mine)) button.hidden = true;
+        if ((isTrialActive() || isJudgeActive()) && !(book.trial && (book.trial_mine || book.judge_mine))) button.hidden = true;
         item.append(button);
         list.append(item);
       }
@@ -2094,6 +2206,8 @@
         accessMessage.textContent = "";
         accessPanel.hidden = true;
         trialState = { enabled: false, active: false, features: {}, limits: {} };
+        judgeState = { enabled: false, expired: false, active: false };
+        applyJudgeUi();
         applyTrialUi();
         await refreshBooks();
       } catch (_) {
@@ -2140,10 +2254,94 @@
       });
     }
 
-    browserFetch("/access-config")
-      .then((response) => response.json())
-      .then(async (config) => {
+    const judgeForm = document.querySelector("#judge-form");
+    const judgeInput = document.querySelector("#judge-code");
+    const judgeMessage = document.querySelector("#judge-message");
+    const judgeAccessBox = document.querySelector("#judge-access-box");
+
+    async function submitJudgeCode(code) {
+      if (!code) return false;
+      if (judgeMessage) judgeMessage.textContent = "Checking judge code…";
+      try {
+        const response = await browserFetch("/api/judge/login", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code }),
+        });
+        let payload = null;
+        try { payload = await response.json(); } catch (_) {}
+        if (!response.ok) {
+          if (judgeAccessBox) judgeAccessBox.hidden = false;
+          if (judgeMessage) {
+            judgeMessage.textContent = payload && payload.error && payload.error.message
+              ? payload.error.message
+              : "The judge access code is not valid.";
+          }
+          return false;
+        }
+        judgeState = payload;
+        if (judgeInput) judgeInput.value = "";
+        if (judgeMessage) judgeMessage.textContent = "";
+        accessMessage.textContent = "";
+        accessPanel.hidden = true;
+        applyJudgeUi();
+        applyTrialUi();
+        await refreshBooks();
+        return true;
+      } catch (_) {
+        if (judgeAccessBox) judgeAccessBox.hidden = false;
+        if (judgeMessage) judgeMessage.textContent = "Could not verify the judge code. Check your connection and try again.";
+        return false;
+      }
+    }
+
+    if (judgeForm) {
+      judgeForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const code = judgeInput ? judgeInput.value.trim() : "";
+        if (!code) return;
+        await submitJudgeCode(code);
+      });
+    }
+
+    const judgeLogoutBtn = document.querySelector("#judge-logout-btn");
+    if (judgeLogoutBtn) {
+      judgeLogoutBtn.addEventListener("click", async () => {
+        try {
+          await browserFetch("/api/judge/logout", { method: "POST", credentials: "same-origin" });
+        } catch (_) {}
+        judgeState.active = false;
+        applyJudgeUi();
+        applyTrialUi();
+        accessPanel.hidden = false;
+      });
+    }
+
+    // Strip any #/judge=<CODE> fragment synchronously BEFORE any network request.
+    let pendingJudgeCode = extractJudgeCodeFromHash();
+
+    (async () => {
+      try {
+        if (pendingJudgeCode) {
+          const code = pendingJudgeCode;
+          pendingJudgeCode = "";
+          const ok = await submitJudgeCode(code);
+          if (ok) return;
+        }
+        const response = await browserFetch("/access-config");
+        const config = await response.json();
+        if (config.judge_enabled && judgeAccessBox) {
+          judgeAccessBox.hidden = false;
+        }
         if (config.required) {
+          await refreshJudgeStatus();
+          if (judgeState.active) {
+            accessPanel.hidden = true;
+            applyTrialUi();
+            await refreshBooks();
+            return;
+          }
           await refreshTrialStatus();
           if (trialState.active) {
             accessPanel.hidden = true;
@@ -2154,11 +2352,11 @@
         } else {
           refreshBooks();
         }
-      })
-      .catch(() => {
+      } catch (_) {
         message.textContent = "Could not connect to the app. Reload the page to try again.";
         document.querySelector("#connection-message").textContent = message.textContent;
-      });
+      }
+    })();
   </script>
 
   <script>

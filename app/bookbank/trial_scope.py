@@ -19,6 +19,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class BookScope:
     is_trial: bool = False
+    is_judge: bool = False
     cookie_hash: str | None = None
     fp_hash: str | None = None
     ip_hash: str | None = None

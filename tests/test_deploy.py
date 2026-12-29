@@ -64,7 +64,9 @@ def test_public_app_requires_access_secret(tmp_path, monkeypatch):
     assert page.status_code == 200
     assert "shared-test-secret" not in page.text
     assert key not in page.text
-    assert client.get("/access-config").json() == {"required": True}
+    cfg = client.get("/access-config").json()
+    assert cfg["required"] is True
+    assert set(cfg.keys()) == {"required", "judge_enabled"}
     assert client.get("/api/bookbank/books").status_code == 401
     assert client.get("/api/bookbank/books", headers={"x-access-secret": "wrong"}).status_code == 401
     assert client.post("/api/flows/situation", json={"text": "hello"}).status_code == 401
@@ -75,4 +77,4 @@ def test_public_app_requires_access_secret(tmp_path, monkeypatch):
 
 def test_local_page_reports_no_access_requirement(tmp_path):
     client = client_for(tmp_path, forbid_ocr)
-    assert client.get("/access-config").json() == {"required": False}
+    assert client.get("/access-config").json() == {"required": False, "judge_enabled": False}
