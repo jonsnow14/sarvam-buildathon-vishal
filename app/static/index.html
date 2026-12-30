@@ -1907,6 +1907,11 @@
         }
         const response = await browserFetch(input, { ...options, headers, credentials: "same-origin" });
         if (response.status === 401) {
+          if (isJudgeActive()) {
+            judgeState.active = false;
+            applyJudgeUi();
+            applyTrialUi();
+          }
           await refreshTrialStatus();
           document.querySelector("#access-panel").hidden = false;
         }
