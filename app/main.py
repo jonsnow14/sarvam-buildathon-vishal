@@ -33,6 +33,7 @@ from app.telemetry import SarvamTelemetry, register_telemetry
 from app.trial import TrialStore, register_trial_routes
 
 STATIC_PAGE = Path(__file__).resolve().parent / "static" / "index.html"
+BOOK_BACKGROUND = STATIC_PAGE.parent / "book-bg.webp"
 
 
 def create_app(
@@ -127,5 +128,15 @@ def create_app(
     @app.get("/")
     def index() -> FileResponse:
         return FileResponse(STATIC_PAGE)
+
+    @app.get("/static/book-bg.webp")
+    def book_background() -> FileResponse:
+        # Public page asset: outside /api/*, so no access secret is needed
+        # (public, trial, and judge visitors all load it).
+        return FileResponse(
+            BOOK_BACKGROUND,
+            media_type="image/webp",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
 
     return app

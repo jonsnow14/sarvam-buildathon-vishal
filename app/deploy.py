@@ -285,6 +285,21 @@ class WarmupApp:
             )
             return
 
+        if path == "/static/book-bg.webp" and method in ("GET", "HEAD"):
+            # Page background image: serve it during warm-up too, so the
+            # warming-up screen shows the same background as the ready app.
+            image = self._static_page.parent / "book-bg.webp"
+            if image.is_file():
+                await _send_bytes(
+                    send,
+                    status=200,
+                    body=image.read_bytes(),
+                    content_type="image/webp",
+                    extra_headers=[(b"cache-control", b"public, max-age=86400")],
+                    head_only=head_only,
+                )
+                return
+
         if path == "/ready" and method in ("GET", "HEAD"):
             if self._startup_error:
                 await _send_json(

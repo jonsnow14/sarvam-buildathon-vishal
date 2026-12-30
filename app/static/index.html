@@ -14,14 +14,22 @@
       font-family: Georgia, "Noto Serif Devanagari", "Noto Serif", serif;
       line-height: 1.55;
       color: #000;
-      background-color: #fff;
+      background-color: #e9dcc6;
+      /* Open-book photo background (replaces the former grid pattern).
+         Image: AI-generated open book on a wooden desk, made for this project
+         (no third-party photo or license). File: /static/book-bg.webp, 1920x1080.
+         A soft light wash over the photo keeps panels and text easy to read. */
       background-image:
-        linear-gradient(to right, #e6e6e6 1px, transparent 1px),
-        linear-gradient(to bottom, #e6e6e6 1px, transparent 1px),
-        linear-gradient(to right, #f3f3f3 1px, transparent 1px),
-        linear-gradient(to bottom, #f3f3f3 1px, transparent 1px);
-      background-size: 40px 40px, 40px 40px, 10px 10px, 10px 10px;
+        linear-gradient(rgba(255, 252, 246, 0.58), rgba(255, 252, 246, 0.58)),
+        url("/static/book-bg.webp");
+      background-repeat: no-repeat;
+      background-position: center center;
+      background-size: cover;
       background-attachment: fixed;
+    }
+    /* iOS Safari and many mobile browsers mishandle fixed backgrounds; scroll is safe there. */
+    @media (max-width: 760px), (hover: none) and (pointer: coarse) {
+      body { background-attachment: scroll; }
     }
     a { color: inherit; }
     .shell {
@@ -489,6 +497,11 @@
       padding: .35rem .7rem;
       font-size: .82rem;
     }
+    #trial-access-box.padlock-item {
+      margin-top: 0;
+      padding-top: 0;
+      border-top: 0;
+    }
     #trial-access-box {
       margin-top: 14px;
       padding-top: 14px;
@@ -619,6 +632,567 @@
     #warmup-detail:empty {
       display: none;
     }
+    /* Home navigation: hardcover books. Other buttons keep their existing styles. */
+    #home .hub-link,
+    #home .hub-link.center-link {
+      position: relative;
+      isolation: isolate;
+      padding: 0;
+      border: 0;
+      border-radius: 5px 8px 8px 5px;
+      background: #172e4d;
+      color: #fff;
+      perspective: 1100px;
+      box-shadow:
+        1px 1px 0 #fff8e7,
+        2px 2px 0 #cbb994,
+        3px 3px 0 #fff8e7,
+        4px 4px 0 #a99470,
+        0 8px 16px rgba(32, 30, 26, .22);
+      outline: none;
+      transition: transform .18s ease, box-shadow .18s ease;
+    }
+    #home .hub-link::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      border-radius: inherit;
+      background-image:
+        linear-gradient(90deg, #142a47 0, #142a47 10px, rgba(90, 66, 38, .28) 11px, rgba(90, 66, 38, .08) 20px, transparent 30px),
+        linear-gradient(180deg, #fbf3e1, #fbf3e1 12px, transparent 12px, transparent calc(100% - 12px), #fbf3e1 calc(100% - 12px)),
+        repeating-linear-gradient(180deg, #fbf3e1 0, #fbf3e1 18px, #e5d8be 18px, #e5d8be 19px);
+      background-color: #fbf3e1;
+      border: 3px solid #1e3a5f;
+      pointer-events: none;
+    }
+    #home .book-cover {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-self: stretch;
+      flex: 1 0 auto;
+      width: 100%;
+      min-width: 0;
+      transform-origin: left center;
+      transform-style: preserve-3d;
+      transition: transform .2s ease;
+    }
+    #home .book-front {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1 0 auto;
+      width: 100%;
+      min-height: 92px;
+      padding: 12px 14px;
+      border: 1px solid #1e3a5f;
+      border-radius: 5px 8px 8px 5px;
+      background-color: #1e3a5f;
+      background-image: linear-gradient(90deg,
+        #142b48 0, #142b48 10px,
+        rgba(255, 255, 255, .32) 10px,
+        #10243d 12px,
+        #192f4f 12px,
+        #1e3a5f 17px,
+        #1e3a5f 100%);
+      color: #fff;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    #home .book-front::before {
+      content: "";
+      position: absolute;
+      inset: 5px 5px 5px 18px;
+      border: 1px solid rgba(255, 255, 255, .20);
+      border-radius: 2px 4px 4px 2px;
+      pointer-events: none;
+    }
+    #home .book-cover::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border: 2px solid #172e4d;
+      border-radius: 5px 8px 8px 5px;
+      background: linear-gradient(270deg, #d8c7a5 0, #efe2c8 12px, #f7edd8 28px, #f7edd8 100%);
+      transform: rotateY(180deg);
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      pointer-events: none;
+    }
+    #home .center-link .book-front {
+      min-height: 160px;
+      padding: 24px;
+    }
+    #home .center-link .how { z-index: 2; }
+
+    #home .popup {
+      border-radius: 3px 7px 7px 3px;
+      box-shadow:
+        2px 2px 0 #fff8e7,
+        4px 4px 0 #1e3a5f,
+        0 8px 18px rgba(32, 30, 26, .18);
+    }
+    @keyframes popup-appear {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    #home .hub-item:hover .hub-link {
+      transform: translateY(-4px);
+      box-shadow:
+        1px 1px 0 #fff8e7,
+        2px 2px 0 #cbb994,
+        3px 3px 0 #fff8e7,
+        4px 4px 0 #a99470,
+        0 13px 22px rgba(32, 30, 26, .27);
+    }
+    #home .hub-item:hover .book-cover { transform: rotateY(-16deg); }
+    #home .hub-item:hover .popup { animation: popup-appear .16s ease-out; }
+    #home .hub-link:focus-visible,
+    #home .hub-link.center-link:focus-visible {
+      transform: translateY(-4px);
+      outline: 3px solid #1e3a5f;
+      outline-offset: 7px;
+      box-shadow:
+        1px 1px 0 #fff8e7,
+        2px 2px 0 #cbb994,
+        3px 3px 0 #fff8e7,
+        4px 4px 0 #a99470,
+        0 13px 22px rgba(32, 30, 26, .27);
+    }
+    #home .hub-link:focus-visible .book-cover { transform: rotateY(-16deg); }
+    #home .hub-item.book-opening { z-index: 30; }
+    #home .hub-item.book-opening .popup { display: none !important; }
+
+    @media (max-width: 760px) {
+      #home .book-front { min-height: 76px; padding: 10px; }
+      #home .center-link .book-front {
+        min-height: 140px;
+        padding: 24px 12px 8px;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #home .hub-link,
+      #home .hub-link.center-link,
+      #home .hub-item:hover .hub-link,
+      #home .hub-link:focus-visible,
+      #home .hub-link.center-link:focus-visible,
+      #home .book-cover,
+      #home .hub-item:hover .book-cover,
+      #home .hub-link:focus-visible .book-cover {
+        transform: none !important;
+        transition: none !important;
+      }
+      #home .hub-item:hover .popup { animation: none !important; }
+    }
+    /* Full-screen transition from a home book to its destination. */
+    #book-transition {
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      overflow: hidden;
+      contain: strict;
+      touch-action: none;
+    }
+    #book-transition .bt-spread {
+      position: absolute;
+      perspective: 3200px;
+    }
+    #book-transition .bt-right,
+    #book-transition .bt-cover {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      width: 50%;
+      height: 100%;
+    }
+    #book-transition .bt-right {
+      padding: 6px 6px 6px 0;
+      background: #1e3a5f;
+      border-radius: 0 8px 8px 0;
+      box-shadow: 0 12px 32px rgba(25, 28, 35, .28);
+    }
+    #book-transition .bt-cover {
+      z-index: 2;
+      transform-origin: left center;
+      transform-style: preserve-3d;
+    }
+    #book-transition .bt-front,
+    #book-transition .bt-inside {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    #book-transition .bt-front {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 12px 14px 12px 22px;
+      border-radius: 5px 8px 8px 5px;
+      text-align: center;
+      color: #fff;
+      background-color: #1e3a5f;
+      background-image: linear-gradient(90deg,
+        #142b48 0, #142b48 10px,
+        rgba(255, 255, 255, .32) 10px,
+        #10243d 12px,
+        #192f4f 12px,
+        #1e3a5f 17px,
+        #1e3a5f 100%);
+    }
+    #book-transition .bt-front small {
+      font-family: Arial, "Noto Sans Devanagari", sans-serif;
+      font-size: .75rem;
+      line-height: 1.4;
+      margin-top: 3px;
+      color: #e6eef7;
+    }
+    #book-transition .bt-inside {
+      transform: rotateY(180deg);
+      padding: 6px 0 6px 6px;
+      background: #1e3a5f;
+      border-radius: 8px 0 0 8px;
+      box-shadow: 0 12px 32px rgba(25, 28, 35, .28);
+    }
+    #book-transition .bt-page {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: clamp(12px, 4vw, 56px);
+      text-align: center;
+      color: #1e3a5f;
+      border-radius: 4px;
+      background-color: #fbf3e1;
+    }
+    #book-transition .bt-right .bt-page {
+      background-image:
+        linear-gradient(90deg, rgba(92, 70, 40, .25), rgba(92, 70, 40, .08) 18px, transparent 55px),
+        linear-gradient(90deg, transparent, transparent);
+    }
+    #book-transition .bt-inside .bt-page {
+      background-image: linear-gradient(270deg, rgba(92, 70, 40, .25), rgba(92, 70, 40, .08) 18px, transparent 55px);
+    }
+    #book-transition .bt-page::before {
+      content: "";
+      position: absolute;
+      inset: clamp(5px, 1.5vw, 20px);
+      border: 1px solid rgba(30, 58, 95, .2);
+      border-radius: 3px;
+      pointer-events: none;
+    }
+    #book-transition .bt-title {
+      margin: 0;
+      font-size: clamp(1.05rem, 3.4vw, 3rem);
+      line-height: 1.3;
+      font-weight: 400;
+      overflow-wrap: anywhere;
+    }
+    #book-transition .bt-description {
+      max-width: 32em;
+      margin: clamp(8px, 1.6vw, 22px) 0 0;
+      font-family: Arial, "Noto Sans Devanagari", sans-serif;
+      font-size: clamp(.76rem, 1.35vw, 1.1rem);
+      line-height: 1.55;
+      overflow-wrap: anywhere;
+    }
+    #book-transition .bt-lines {
+      width: 62%;
+      height: 5.5em;
+      margin-top: clamp(12px, 2.5vw, 36px);
+      background: repeating-linear-gradient(180deg, transparent 0, transparent 21px, rgba(126, 103, 70, .22) 21px, rgba(126, 103, 70, .22) 22px);
+    }
+    #home .hub-item.book-opening .book-cover { transform: none; transition: none; }
+    #home .hub-item.book-opening .hub-link { opacity: 0; }
+
+    @media (min-width: 761px) {
+      #home .center .popup {
+        top: auto;
+        bottom: calc(100% + 14px);
+        left: calc(50% + 122px);
+        right: auto;
+        transform: none;
+        width: min(260px, calc(50vw - 130px));
+      }
+    }
+
+    /* ---------- Open-book layout: destination views live on the right page ---------- */
+    #open-book { display: contents; }
+    #book-left-page { display: none; }
+    body.book-open { overflow: hidden; height: 100vh; height: 100dvh; }
+    body.book-open .shell {
+      --book-border: 10px;
+      --book-left: clamp(168px, 22vw, 280px);
+      position: fixed;
+      inset: 0;
+      height: 100vh;
+      height: 100dvh;
+      min-height: 0;
+      padding: var(--book-border);
+      display: grid;
+      grid-template-columns: var(--book-left) minmax(0, 1fr);
+      grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        "left nav"
+        "left access"
+        "left state"
+        "left view"
+        "left conn"
+        "left .";
+      align-items: stretch;
+      background: #1e3a5f;
+      overflow: hidden;
+    }
+    body.book-open #home { display: none !important; }
+    body.book-open #book-left-page {
+      grid-area: left;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      min-width: 0;
+      overflow: hidden;
+      padding: 18px 14px;
+      text-align: center;
+      color: #1e3a5f;
+      border-radius: 4px 0 0 4px;
+      background-color: #fbf3e1;
+      background-image: linear-gradient(270deg, rgba(92, 70, 40, .28), rgba(92, 70, 40, .08) 18px, transparent 55px);
+    }
+    #book-left-page::before {
+      content: "";
+      position: absolute;
+      inset: 12px 10px;
+      border: 1px solid rgba(30, 58, 95, .2);
+      border-radius: 3px;
+      pointer-events: none;
+    }
+    #book-left-page .bl-brand { margin: 0; font-size: 1.05rem; letter-spacing: .02em; }
+    #book-left-page .bl-brand small { display: block; font-family: Arial, sans-serif; font-size: .72rem; color: #4d5f78; }
+    #book-left-page .bl-rule { width: 56px; height: 1px; margin: 16px 0; background: rgba(30, 58, 95, .35); }
+    #book-left-page .bl-title { margin: 0; font-size: clamp(1.15rem, 1.9vw, 1.7rem); font-weight: 400; line-height: 1.35; overflow-wrap: anywhere; }
+    #book-left-page .bl-lines {
+      width: 70%;
+      height: 5.5em;
+      margin-top: 26px;
+      background: repeating-linear-gradient(180deg, transparent 0, transparent 21px, rgba(126, 103, 70, .25) 21px, rgba(126, 103, 70, .25) 22px);
+    }
+    body.book-open .shell > #inner-nav,
+    body.book-open .shell > #trial-banner,
+    body.book-open .shell > #judge-banner,
+    body.book-open .shell > #access-panel,
+    body.book-open .shell > #access-state,
+    body.book-open .shell > #connection-message,
+    body.book-open .shell > .feature,
+    body.book-open .shell > #about {
+      background-color: #fbf3e1;
+      width: 100%;
+      max-width: none;
+      min-width: 0;
+      margin: 0;
+    }
+    body.book-open .shell > #inner-nav {
+      grid-area: nav;
+      padding: 12px 22px 6px;
+      background-image: linear-gradient(90deg, rgba(92, 70, 40, .25), rgba(92, 70, 40, .08) 18px, transparent 55px);
+    }
+    body.book-open .shell > #trial-banner,
+    body.book-open .shell > #judge-banner { grid-area: state; }
+    body.book-open .shell > #access-panel { grid-area: access; padding: 6px 22px; }
+    body.book-open .shell > #access-state { grid-area: state; }
+    body.book-open .shell > .feature,
+    body.book-open .shell > #about {
+      grid-area: view;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+      border: 0;
+      padding: 10px 26px 26px;
+      background-image: linear-gradient(90deg, rgba(92, 70, 40, .25), rgba(92, 70, 40, .08) 18px, transparent 55px);
+      border-radius: 0 4px 4px 0;
+    }
+    body.book-open .shell > #connection-message { grid-area: conn; }
+    /* Right edge of the page block, so the navy cover shows around the pages. */
+    body.book-open .shell::after {
+      content: "";
+      grid-column: 2;
+      grid-row: 1 / -1;
+      pointer-events: none;
+      border-radius: 0 4px 4px 0;
+      box-shadow: inset -1px 0 0 rgba(30, 58, 95, .12);
+      z-index: 3;
+    }
+    @media (max-width: 760px) {
+      body.book-open .shell {
+        --book-border: 6px;
+        --book-left: 20px;
+      }
+      body.book-open #book-left-page { padding: 0; }
+      body.book-open #book-left-page > * { display: none; }
+      #book-left-page::before { display: none; }
+      body.book-open .shell > #inner-nav { padding: 8px 10px 4px; }
+      body.book-open .shell > .feature,
+      body.book-open .shell > #about { padding: 8px 12px 18px; }
+      body.book-open .shell > #access-panel { padding: 4px 10px; }
+    }
+
+    /* ---------- Padlocks replacing the large access panel ---------- */
+    #access-panel.padlock-panel {
+      order: 2;
+      border: 0;
+      background: transparent;
+      padding: 0;
+      margin: 14px 0 0;
+      width: auto;
+      max-width: 100%;
+      overflow: visible;
+    }
+    .padlock-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 18px;
+    }
+    .padlock-item { position: relative; }
+    .padlock-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      min-width: 132px;
+      margin: 0;
+      padding: 10px 14px 8px;
+      border: 1px solid #1e3a5f;
+      border-radius: 8px;
+      background: #1e3a5f;
+      color: #fff;
+      font-family: Arial, "Noto Sans Devanagari", sans-serif;
+      font-size: .86rem;
+      line-height: 1.3;
+      box-shadow: 0 4px 10px rgba(32, 30, 26, .22);
+      transition: transform .16s ease, box-shadow .16s ease;
+    }
+    .padlock-btn svg { width: 34px; height: 38px; display: block; }
+    .padlock-btn:hover:not(:disabled) { background: #1e3a5f; color: #fff; transform: translateY(-3px); box-shadow: 0 8px 16px rgba(32, 30, 26, .28); outline: none; }
+    .padlock-btn:focus-visible { outline: 3px solid #1e3a5f; outline-offset: 4px; }
+    .padlock-item .popup {
+      left: 50%;
+      bottom: calc(100% + 12px);
+      top: auto;
+      transform: translateX(-50%);
+      width: 240px;
+      border-radius: 3px 7px 7px 3px;
+    }
+    .padlock-item:hover, .padlock-item:focus-within { z-index: 30; }
+    .padlock-item:hover .popup, .padlock-item:has(:focus-visible) .popup { display: block; }
+    .padlock-item.dismissed .popup { display: none !important; }
+    .padlock-status {
+      margin: 6px 0 0;
+      text-align: center;
+      font-family: Arial, "Noto Sans Devanagari", sans-serif;
+      font-size: .85rem;
+      color: #1e3a5f;
+      background: rgba(251, 243, 225, .9);
+      border-radius: 4px;
+      padding: 2px 8px;
+    }
+    .padlock-status:empty { display: none; }
+    #access-state {
+      order: 2;
+      margin: 10px 0 0;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: #1e3a5f;
+      color: #fff;
+      font-family: Arial, "Noto Sans Devanagari", sans-serif;
+      font-size: .82rem;
+    }
+    body.book-open #access-state { justify-self: start; margin: 4px 22px; }
+    #access-popover {
+      position: fixed;
+      inset: 0;
+      z-index: 950;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(20, 32, 50, .45);
+    }
+    .access-popover-card {
+      width: 100%;
+      max-width: 420px;
+      max-height: calc(100dvh - 32px);
+      overflow: auto;
+      padding: 18px 20px 20px;
+      background: #fbf3e1;
+      color: #1b2a3d;
+      border: 3px solid #1e3a5f;
+      border-radius: 6px;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, .3);
+    }
+    .access-popover-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .access-popover-head h2 { margin: 0; font-size: 1.25rem; font-weight: 400; color: #1e3a5f; }
+    #access-popover-close { margin: 0; padding: .3rem .7rem; font-size: .85rem; }
+    #access-popover form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+    #access-popover label { margin: 0; font-weight: bold; flex-basis: 100%; }
+    #access-popover input { flex: 1 1 180px; width: auto; margin: 0; }
+    #access-popover button[type="submit"] { margin: 0; }
+    #access-popover #access-message { flex-basis: 100%; margin: 0; color: #8a1c1c; }
+    #access-popover #judge-access-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid #d8c7a5; }
+    @media (max-width: 760px) {
+      .padlock-btn { min-width: 124px; padding: 8px 10px 7px; }
+      .padlock-item .popup { width: min(240px, 86vw); }
+      .padlock-item.locked .popup { left: 0; transform: none; }
+      .padlock-item.unlocked .popup { left: auto; right: 0; transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .padlock-btn { transition: none; }
+    }
+
+
+    /* Padlock tooltips sit beside the padlocks so they never cover the home books. */
+    .padlock-item .popup { bottom: auto; top: 50%; transform: translateY(-50%); }
+    .padlock-item.locked .popup { left: auto; right: calc(100% + 12px); }
+    .padlock-item.unlocked .popup { left: auto; right: 0; top: auto; bottom: calc(100% + 12px); transform: none; }
+    @media (max-width: 760px) {
+      .padlock-item .popup { top: auto; bottom: calc(100% + 10px); transform: none; }
+      .padlock-item.locked .popup { left: 0; right: auto; }
+      .padlock-item.unlocked .popup { left: auto; right: 0; }
+    }
+    /* Inside the open book, the padlocks sit compactly in the navigation row. */
+    body.book-open #inner-nav { display: flex; align-items: center; gap: 10px; }
+    body.book-open #inner-nav #access-panel { margin: 0 auto; padding: 0; }
+    body.book-open #inner-nav #access-state { margin: 0 auto; }
+    body.book-open #inner-nav .padlock-row { gap: 10px; flex-wrap: nowrap; }
+    body.book-open #inner-nav .padlock-btn {
+      flex-direction: row;
+      gap: 6px;
+      min-width: 0;
+      padding: 4px 10px;
+      font-size: .8rem;
+      border-radius: 6px;
+    }
+    body.book-open #inner-nav .padlock-btn svg { width: 16px; height: 18px; }
+    body.book-open #inner-nav .padlock-item .popup { top: calc(100% + 10px); bottom: auto; transform: none; }
+    body.book-open #inner-nav .padlock-item.locked .popup { left: 0; right: auto; }
+    body.book-open #inner-nav .padlock-item.unlocked .popup { right: 0; left: auto; }
+    body.book-open #inner-nav .padlock-status { position: absolute; }
+    @media (max-width: 760px) {
+      body.book-open #inner-nav { flex-wrap: wrap; }
+      body.book-open #inner-nav #access-panel { order: 3; flex-basis: 100%; margin: 4px auto 0; }
+    }
   </style>
 </head>
 <body>
@@ -658,62 +1232,92 @@
     <div class="hub">
       <div class="hub-item top">
         <a class="hub-link" href="#/books" aria-describedby="tip-books">
-          <span lang="hi">विद्यामित्र</span><small>Book index</small>
-          <span class="mobile-description">Add, manage, and search your books.</span>
+          <span class="book-cover"><span class="book-front"><span lang="hi">विद्यामित्र</span><small>Book index</small>
+          <span class="mobile-description">Add, manage, and search your books.</span></span></span>
         </a>
         <div class="popup" id="tip-books" role="tooltip"><strong>विद्यामित्र — Book index</strong>Add a PDF, a text file, or a public link. View or delete indexed books and search for passages.</div>
       </div>
       <div class="hub-item left">
         <a class="hub-link" href="#/situation" aria-describedby="tip-situation">
-          <span lang="hi">परिस्थिति</span><small>paristhiti · Situation</small>
-          <span class="mobile-description">Connect an everyday situation to a book.</span>
+          <span class="book-cover"><span class="book-front"><span lang="hi">परिस्थिति</span><small>paristhiti · Situation</small>
+          <span class="mobile-description">Connect an everyday situation to a book.</span></span></span>
         </a>
         <div class="popup" id="tip-situation" role="tooltip"><strong>परिस्थिति — Situation</strong>Speak, upload audio, or type about a day-to-day situation. Get an answer with quotes from your indexed books.</div>
       </div>
       <div class="hub-item center">
         <h1><a class="hub-link center-link" href="#/about" aria-describedby="tip-about">
-          <span>विद्यामित्र (vidyāmitra)</span><span class="how">How it works</span>
+          <span class="book-cover"><span class="book-front"><span>विद्यामित्र (vidyāmitra)</span></span></span>
+          <span class="how">How it works</span>
         </a></h1>
         <div class="popup" id="tip-about" role="tooltip"><strong>How it works</strong>Read about विद्यामित्र's vision, objectives, and the way each reading feature works.</div>
       </div>
       <div class="hub-item right">
         <a class="hub-link" href="#/translate" aria-describedby="tip-translate">
-          <span lang="hi">अनुवाद</span><small>anuvāda · Translation</small>
-          <span class="mobile-description">Translate a passage or a page photo, and listen to the translation.</span>
+          <span class="book-cover"><span class="book-front"><span lang="hi">अनुवाद</span><small>anuvāda · Translation</small>
+          <span class="mobile-description">Translate a passage or a page photo, and listen to the translation.</span></span></span>
         </a>
         <div class="popup" id="tip-translate" role="tooltip"><strong>अनुवाद — Translation</strong>Paste a passage or upload a photo of one page. Translate it into English or one of 22 Indian languages, compare it with the original, and listen to or download the translation as audio in supported languages.</div>
       </div>
       <div class="hub-item bottom">
         <a class="hub-link" href="#/explain" aria-describedby="tip-explain">
-          <span lang="hi">व्याख्या</span><small>vyākhyā · Explain</small>
-          <span class="mobile-description">Understand a passage or a page photo.</span>
+          <span class="book-cover"><span class="book-front"><span lang="hi">व्याख्या</span><small>vyākhyā · Explain</small>
+          <span class="mobile-description">Understand a passage or a page photo.</span></span></span>
         </a>
         <div class="popup" id="tip-explain" role="tooltip"><strong>व्याख्या — Explain</strong>Paste a passage or upload a photo of one page to get an explanation. Ask for a real-life example afterward if you want one.</div>
       </div>
     </div>
   </main>
 
-  <section id="access-panel" hidden>
-    <form id="access-form">
-      <label for="access-secret">Access secret</label>
-      <input id="access-secret" type="password" autocomplete="current-password" required>
-      <button type="submit">Unlock</button>
-      <p id="access-message" role="status"></p>
-    </form>
-    <div id="judge-access-box" hidden>
-      <form id="judge-form">
-        <label for="judge-code">Judge access</label>
-        <input id="judge-code" type="password" autocomplete="off" placeholder="Enter judge code" required>
-        <button type="submit">Enter as judge</button>
-        <p id="judge-message" role="status"></p>
-      </form>
-      <p>Judges get full access to all four pages, all voices, Retranslate, व्याख्या examples, and private PDF/link uploads.</p>
+  <aside id="book-left-page" aria-hidden="true">
+    <p class="bl-brand"><span lang="hi">विद्यामित्र</span><small>vidyāmitra</small></p>
+    <div class="bl-rule"></div>
+    <p class="bl-title" id="book-left-title"></p>
+    <div class="bl-lines"></div>
+  </aside>
+
+  <section id="access-panel" class="padlock-panel" hidden aria-label="Access">
+    <div class="padlock-row">
+      <div class="padlock-item locked">
+        <button type="button" id="padlock-locked" class="padlock-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="access-popover" aria-describedby="tip-locked" aria-label="Locked padlock: access secret">
+          <svg viewBox="0 0 40 44" aria-hidden="true" focusable="false"><path d="M11 19v-6a9 9 0 0 1 18 0v6" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><rect x="5" y="18" width="30" height="23" rx="4" fill="#fff"/><circle cx="20" cy="28" r="3" fill="#1e3a5f"/><rect x="18.6" y="29" width="2.8" height="7" rx="1.2" fill="#1e3a5f"/></svg>
+          <span>Access secret</span>
+        </button>
+        <div class="popup" id="tip-locked" role="tooltip"><strong>Locked — access secret</strong>Enter your access secret for full access to all pages, voices and private uploads.</div>
+      </div>
+      <div class="padlock-item unlocked" id="trial-access-box" hidden>
+        <button type="button" id="trial-start-btn" class="padlock-btn" aria-describedby="tip-free" aria-label="Unlocked padlock: Enjoy free access">
+          <svg viewBox="0 0 40 44" aria-hidden="true" focusable="false"><path d="M13 19v-6a9 9 0 0 1 17.6-2.6" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><rect x="5" y="18" width="30" height="23" rx="4" fill="#fff"/><circle cx="20" cy="28" r="3" fill="#1e3a5f"/><rect x="18.6" y="29" width="2.8" height="7" rx="1.2" fill="#1e3a5f"/></svg>
+          <span>Enjoy free access</span>
+        </button>
+        <div class="popup" id="tip-free" role="tooltip"><strong>Unlocked — Enjoy free access</strong>Free trial, no secret needed: 5 queries per page for book search, परिस्थिति, व्याख्या and अनुवाद, plus one PDF of your own (up to 1,500 chunks) and one public link, visible only to you.</div>
+      </div>
     </div>
-    <div id="trial-access-box" hidden>
-      <button type="button" id="trial-start-btn">Try it free (5 queries per page)</button>
-      <p>Test each page without an access secret: 5 queries per page for book search, परिस्थिति, व्याख्या, and अनुवाद (each translation with default-voice audio). On विद्यामित्र you can also add 1 PDF (max 1,500 chunks) and 1 public link, visible only to you. Limited to one trial machine.</p>
+    <p id="padlock-status" class="padlock-status" role="status" aria-live="polite"></p>
+    <div id="access-popover" class="access-popover" role="dialog" aria-modal="true" aria-labelledby="access-popover-title" hidden>
+      <div class="access-popover-card">
+        <div class="access-popover-head">
+          <h2 id="access-popover-title">Access secret</h2>
+          <button type="button" id="access-popover-close" aria-label="Close access secret">Close</button>
+        </div>
+        <form id="access-form">
+          <label for="access-secret">Access secret</label>
+          <input id="access-secret" type="password" autocomplete="current-password" required>
+          <button type="submit">Unlock</button>
+          <p id="access-message" role="status"></p>
+        </form>
+        <div id="judge-access-box" hidden>
+          <form id="judge-form">
+            <label for="judge-code">Judge access</label>
+            <input id="judge-code" type="password" autocomplete="off" placeholder="Enter judge code" required>
+            <button type="submit">Enter as judge</button>
+            <p id="judge-message" role="status"></p>
+          </form>
+          <p>Judges get full access to all four pages, all voices, Retranslate, व्याख्या examples, and private PDF/link uploads.</p>
+        </div>
+      </div>
     </div>
   </section>
+  <p id="access-state" class="access-state" role="status" hidden>Full access · access secret accepted</p>
 
   <section id="book-bank" class="feature" hidden>
     <fieldset>
@@ -1115,6 +1719,7 @@
     }
 
     function applyJudgeUi() {
+      updateAccessState();
       const active = isJudgeActive();
       const banner = document.getElementById("judge-banner");
       if (banner) banner.hidden = !active;
@@ -2381,6 +2986,60 @@
     });
 
     const accessPanel = document.querySelector("#access-panel");
+    const accessPopover = document.querySelector("#access-popover");
+    const padlockLocked = document.querySelector("#padlock-locked");
+    const padlockStatus = document.querySelector("#padlock-status");
+    const accessStateChip = document.querySelector("#access-state");
+    let popoverReturnFocus = null;
+
+    function openAccessPopover() {
+      if (!accessPopover) return;
+      if (accessPanel.hidden) accessPanel.hidden = false;
+      if (accessPopover.hidden) popoverReturnFocus = document.activeElement;
+      accessPopover.hidden = false;
+      if (padlockLocked) padlockLocked.setAttribute("aria-expanded", "true");
+      accessInput.focus();
+    }
+
+    function closeAccessPopover(restoreFocus) {
+      if (!accessPopover || accessPopover.hidden) return;
+      accessPopover.hidden = true;
+      if (padlockLocked) padlockLocked.setAttribute("aria-expanded", "false");
+      if (restoreFocus && padlockLocked && !accessPanel.hidden) padlockLocked.focus();
+    }
+
+    function updateAccessState() {
+      if (!accessStateChip) return;
+      accessStateChip.hidden = !accessSecret;
+      if (accessSecret) closeAccessPopover(false);
+    }
+
+    if (padlockLocked) {
+      padlockLocked.addEventListener("click", () => {
+        if (accessPopover.hidden) openAccessPopover();
+        else closeAccessPopover(true);
+      });
+    }
+    const popoverClose = document.querySelector("#access-popover-close");
+    if (popoverClose) popoverClose.addEventListener("click", () => closeAccessPopover(true));
+    if (accessPopover) {
+      accessPopover.addEventListener("click", (event) => {
+        if (event.target === accessPopover) closeAccessPopover(true);
+      });
+    }
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        if (accessPopover && !accessPopover.hidden) closeAccessPopover(true);
+        document.querySelectorAll(".padlock-item").forEach((item) => item.classList.add("dismissed"));
+      }
+    });
+    document.addEventListener("focusin", (event) => {
+      const item = event.target.closest && event.target.closest(".padlock-item");
+      if (item) item.classList.remove("dismissed");
+    });
+    document.querySelectorAll(".padlock-item").forEach((item) => {
+      item.addEventListener("mouseleave", () => item.classList.remove("dismissed"));
+    });
     const accessInput = document.querySelector("#access-secret");
     const accessMessage = document.querySelector("#access-message");
     document.querySelector("#access-form").addEventListener("submit", async (event) => {
@@ -2400,6 +3059,8 @@
         accessInput.value = "";
         accessMessage.textContent = "";
         accessPanel.hidden = true;
+        closeAccessPopover(false);
+        updateAccessState();
         trialState = { enabled: false, active: false, features: {}, limits: {} };
         judgeState = { enabled: false, expired: false, active: false };
         applyJudgeUi();
@@ -2414,7 +3075,8 @@
     const trialStartBtn = document.querySelector("#trial-start-btn");
     if (trialStartBtn) {
       trialStartBtn.addEventListener("click", async () => {
-        accessMessage.textContent = "Starting free trial…";
+        accessMessage.textContent = "";
+        if (padlockStatus) padlockStatus.textContent = "Starting free trial…";
         try {
           const fp = await getDeviceFingerprint();
           const response = await browserFetch("/api/trial/start", {
@@ -2425,18 +3087,19 @@
           let payload = null;
           try { payload = await response.json(); } catch (_) {}
           if (!response.ok) {
-            accessMessage.textContent = payload && payload.error && payload.error.message
+            if (padlockStatus) padlockStatus.textContent = payload && payload.error && payload.error.message
               ? payload.error.message
               : "Could not start the free trial. Try again.";
             return;
           }
           trialState = payload;
-          accessMessage.textContent = "";
+          if (padlockStatus) padlockStatus.textContent = "";
           accessPanel.hidden = true;
+          closeAccessPopover(false);
           applyTrialUi();
           await refreshBooks();
         } catch (_) {
-          accessMessage.textContent = "Could not start the free trial. Check your connection and try again.";
+          if (padlockStatus) padlockStatus.textContent = "Could not start the free trial. Check your connection and try again.";
         }
       });
     }
@@ -2445,7 +3108,7 @@
     if (trialUnlockBtn) {
       trialUnlockBtn.addEventListener("click", () => {
         accessPanel.hidden = false;
-        accessInput.focus();
+        openAccessPopover();
       });
     }
 
@@ -2480,6 +3143,7 @@
         if (judgeMessage) judgeMessage.textContent = "";
         accessMessage.textContent = "";
         accessPanel.hidden = true;
+        closeAccessPopover(false);
         applyJudgeUi();
         applyTrialUi();
         await refreshBooks();
@@ -2510,6 +3174,7 @@
         applyJudgeUi();
         applyTrialUi();
         accessPanel.hidden = false;
+        updateAccessState();
       });
     }
 
@@ -2576,12 +3241,31 @@
 
     function renderView() {
       const hash = window.location.hash;
+      renderBookTransition(Object.prototype.hasOwnProperty.call(views, hash) ? views[hash] : "home");
       const target = Object.prototype.hasOwnProperty.call(views, hash) ? views[hash] : "home";
       const previous = currentView;
       for (const id of Object.values(views)) {
         document.getElementById(id).hidden = id !== target;
       }
       document.getElementById("inner-nav").hidden = target === "home";
+      document.body.classList.toggle("book-open", target !== "home");
+      const accessPanelEl = document.getElementById("access-panel");
+      const accessStateEl = document.getElementById("access-state");
+      const innerNav = document.getElementById("inner-nav");
+      if (target === "home") {
+        if (accessPanelEl.parentElement !== innerNav.parentElement) {
+          const leftPageEl = document.getElementById("book-left-page");
+          leftPageEl.after(accessPanelEl);
+          accessPanelEl.after(accessStateEl);
+        }
+      } else if (accessPanelEl.parentElement !== innerNav) {
+        innerNav.append(accessPanelEl, accessStateEl);
+      }
+      const leftTitle = document.getElementById("book-left-title");
+      if (leftTitle) leftTitle.textContent = viewTitles[target] || "";
+      if (previous !== null && previous !== target) {
+        document.querySelectorAll(".feature, #about").forEach((el) => { el.scrollTop = 0; });
+      }
       document.title = (viewTitles[target] ? viewTitles[target] + " — " : "") + "विद्यामित्र (vidyāmitra)";
       currentView = target;
       if (previous !== null && previous !== target) {
@@ -2596,9 +3280,209 @@
       }
     }
 
+    const reducedBookMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let pendingBook = null;
+
+    function resetBooks() {
+      if (!pendingBook) return;
+      const pending = pendingBook;
+      pendingBook = null;
+      clearTimeout(pending.timer);
+      pending.animations.forEach((animation) => animation.cancel());
+      if (pending.overlay) pending.overlay.remove();
+      pending.item.classList.remove("book-opening");
+    }
+
+    function renderBookTransition(target) {
+      const pending = pendingBook;
+      if (!pending) return;
+      if (pending.phase === "navigating" && target === views[pending.href]) {
+        startBookFade(pending);
+      } else if (pending.phase === "fading" && target === views[pending.href]) {
+        // A single history navigation can emit both popstate and hashchange.
+        return;
+      } else {
+        resetBooks();
+      }
+    }
+
+    function startBookFade(pending) {
+      if (pendingBook !== pending || pending.phase === "fading") return;
+      pending.phase = "fading";
+      clearTimeout(pending.timer);
+      pending.item.classList.remove("book-opening");
+      pending.overlay.style.pointerEvents = "none";
+      // The layout underneath is the same open book. Only the overlay's page
+      // contents dissolve, so the real view appears on the right-hand page
+      // while the book itself stays open.
+      pending.overlay.querySelectorAll(".bt-title, .bt-description, .bt-lines").forEach((el) => {
+        pending.animations.push(el.animate(
+          [{ opacity: 1 }, { opacity: 0 }],
+          { duration: 220, easing: "ease-out", fill: "forwards" }
+        ));
+      });
+      const done = () => {
+        if (pendingBook === pending) resetBooks();
+      };
+      pending.timer = setTimeout(done, 260);
+    }
+
+    function createBookOverlay(item, link) {
+      const overlay = document.createElement("div");
+      overlay.id = "book-transition";
+      overlay.setAttribute("aria-hidden", "true");
+
+      const spread = document.createElement("div");
+      spread.className = "bt-spread";
+      const right = document.createElement("div");
+      right.className = "bt-right";
+      const cover = document.createElement("div");
+      cover.className = "bt-cover";
+      const front = document.createElement("div");
+      front.className = "bt-front";
+      const inside = document.createElement("div");
+      inside.className = "bt-inside";
+
+      const sourceFront = link.querySelector(".book-front");
+      const sourceStyle = getComputedStyle(link);
+      front.style.fontFamily = sourceStyle.fontFamily;
+      front.style.fontSize = sourceStyle.fontSize;
+      front.style.lineHeight = sourceStyle.lineHeight;
+      sourceFront.childNodes.forEach((node) => front.appendChild(node.cloneNode(true)));
+
+      const popup = item.querySelector(".popup");
+      const title = popup.querySelector("strong").textContent.trim();
+      let description = "";
+      popup.childNodes.forEach((node) => {
+        if (node.nodeType === Node.TEXT_NODE) description += node.textContent;
+      });
+
+      function makePage(heading, text) {
+        const page = document.createElement("div");
+        page.className = "bt-page";
+        const h = document.createElement("div");
+        h.className = "bt-title";
+        h.textContent = heading;
+        const p = document.createElement("div");
+        p.className = "bt-description";
+        p.textContent = text;
+        const lines = document.createElement("div");
+        lines.className = "bt-lines";
+        page.append(h, p, lines);
+        return page;
+      }
+
+      const leftPage = makePage("विद्यामित्र", "vidyāmitra");
+      const leftViewTitle = document.createElement("div");
+      leftViewTitle.className = "bt-title bt-left-view";
+      leftViewTitle.textContent = title;
+      leftPage.appendChild(leftViewTitle);
+      inside.appendChild(leftPage);
+      right.appendChild(makePage(title, description.trim()));
+      cover.append(front, inside);
+      spread.append(right, cover);
+      overlay.appendChild(spread);
+      document.body.appendChild(overlay);
+      return { overlay, spread, cover };
+    }
+
     document.querySelectorAll(".hub-item").forEach((item) => {
       const link = item.querySelector(".hub-link");
-      link.addEventListener("click", () => { lastHomeLink = link; });
+      link.addEventListener("click", (event) => {
+        lastHomeLink = link;
+        // Preserve browser shortcuts for opening a link in a new tab or window.
+        if (event.defaultPrevented || event.button !== 0 ||
+            event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        const cover = link.querySelector(".book-cover");
+        if (reducedBookMotion.matches || !cover || typeof cover.animate !== "function") {
+          if (pendingBook) resetBooks();
+          return;
+        }
+        event.preventDefault();
+        if (pendingBook) return;
+
+        const href = link.getAttribute("href");
+        const rect = link.getBoundingClientRect();
+        const { overlay, spread, cover: turningCover } = createBookOverlay(item, link);
+        const vw = overlay.clientWidth || window.innerWidth;
+        const vh = overlay.clientHeight || window.innerHeight;
+        item.classList.add("book-opening");
+        const pending = { item, href, overlay, phase: "opening", animations: [], timer: null };
+        pendingBook = pending;
+
+        function finish() {
+          if (pendingBook !== pending || pending.phase !== "opening") return;
+          clearTimeout(pending.timer);
+          pending.phase = "navigating";
+          window.location.hash = href;
+          pending.timer = setTimeout(() => startBookFade(pending), 150);
+        }
+
+        // The right half starts exactly over the clicked button.
+        // The cover turns around the central spine to become the left page.
+        const spreadFrames = [];
+        const coverFrames = [];
+        const rightFrames = [];
+        const clamp = (v) => Math.max(0, Math.min(1, v));
+        const smooth = (v) => v * v * (3 - 2 * v);
+        const mix = (a, b, t) => a + (b - a) * t;
+        for (let i = 0; i <= 30; i++) {
+          const t = i / 30;
+          const p = clamp(t / .94);
+          const expand = smooth(p);
+          const turn = smooth(clamp((p - .04) / .86));
+          const angle = -180 * turn;
+
+          // Animate the bounds of the entire visible book, including its opened cover.
+          // Leave a little room during the turn for the 3D perspective.
+          const margin = Math.sin(Math.PI * expand);
+          const left = mix(rect.left, 0, expand) + margin * 12;
+          const right = mix(rect.right, vw, expand) - margin * 12;
+          const top = mix(rect.top, 0, expand) + margin * 18;
+          const height = mix(rect.height, vh, expand) - margin * 36;
+          const k = Math.max(0, -Math.cos(angle * Math.PI / 180));
+
+          // Final layout: navy border, narrow left page, wide right page.
+          const mobile = vw <= 760;
+          const border = mobile ? 6 : 10;
+          const leftPageW = mobile ? 20 : Math.min(280, Math.max(168, vw * 0.22));
+          const finalCover = border + leftPageW;
+          // Once the cover has swung open, narrow it to the left-page width.
+          const settle = smooth(clamp((turn - .6) / .4));
+          const visibleW = right - left;
+          const equalCover = visibleW / (1 + k);
+          const scale = visibleW / vw;
+          const coverW = mix(equalCover, finalCover * scale, settle);
+          const rightW = Math.max(0, visibleW - coverW * k);
+          const hinge = left + coverW * k;
+
+          spreadFrames.push({
+            offset: t,
+            left: (hinge - coverW) + "px",
+            top: top + "px",
+            width: (coverW + rightW) + "px",
+            height: height + "px"
+          });
+          coverFrames.push({
+            offset: t,
+            left: coverW + "px",
+            width: coverW + "px",
+            transform: "rotateY(" + angle + "deg)"
+          });
+          rightFrames.push({
+            offset: t,
+            left: coverW + "px",
+            width: rightW + "px"
+          });
+        }
+        const options = { duration: 920, easing: "linear", fill: "forwards" };
+        const expansion = spread.animate(spreadFrames, options);
+        const opening = turningCover.animate(coverFrames, options);
+        const rightPageAnim = overlay.querySelector(".bt-right").animate(rightFrames, options);
+        pending.animations.push(expansion, opening, rightPageAnim);
+        pending.timer = setTimeout(finish, 1120);
+        expansion.onfinish = finish;
+      });
       item.addEventListener("mouseleave", () => item.classList.remove("dismissed"));
       item.addEventListener("mouseenter", () => item.classList.remove("dismissed"));
       item.addEventListener("focusout", () => item.classList.remove("dismissed"));
@@ -2614,6 +3498,17 @@
     });
     window.addEventListener("hashchange", renderView);
     window.addEventListener("popstate", renderView);
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) resetBooks();
+    });
+    reducedBookMotion.addEventListener("change", () => {
+      if (reducedBookMotion.matches && pendingBook) {
+        const href = pendingBook.href;
+        const needsNavigation = pendingBook.phase === "opening";
+        resetBooks();
+        if (needsNavigation) window.location.hash = href;
+      }
+    });
     renderView();
   </script>
 </body>
