@@ -1907,6 +1907,7 @@
         }
         const response = await browserFetch(input, { ...options, headers, credentials: "same-origin" });
         if (response.status === 401) {
+          await refreshTrialStatus();
           document.querySelector("#access-panel").hidden = false;
         }
         return response;
@@ -3173,6 +3174,7 @@
         judgeState.active = false;
         applyJudgeUi();
         applyTrialUi();
+        await refreshTrialStatus();
         accessPanel.hidden = false;
         updateAccessState();
       });
