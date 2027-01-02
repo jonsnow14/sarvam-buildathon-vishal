@@ -8,12 +8,75 @@ The short architecture and the short roadmap are on this page: [README.md](READM
 
 ## Table of contents
 
+- [Project structure](#project-structure)
 - [Project description](#project-description)
 - [How to clone](#how-to-clone)
 - [Details about architecture](#details-about-architecture)
 - [Sarvam models](#sarvam-models)
 - [Deployment](#deployment)
 - [Roadmap](#roadmap)
+
+## Project structure
+
+An overview of the repository. Some folders list only representative files; tests, migrations and other repetitive folders are summarized.
+
+```text
+.
+├── .env.example                  # Template for environment configuration
+├── .gitignore                    # Files kept out of Git
+├── .python-version               # Python version for the project
+├── README.md                     # Project overview, architecture summary and roadmap
+├── app                           # Application code
+│   ├── __main__.py               # Start the app locally
+│   ├── bookbank                  # Book index: ingest, store and search books
+│   │   ├── chunk.py              # Split pages into overlapping, citable passages
+│   │   ├── embed.py              # Create embeddings for documents and queries
+│   │   ├── errors.py             # Book-index errors returned as JSON
+│   │   ├── extract.py            # Extract page text from text files and PDFs
+│   │   ├── fetch.py              # Fetch books from public links
+│   │   ├── index.py              # Store and search book passages in SQLite
+│   │   ├── ocr.py                # Read scanned PDFs with Sarvam OCR
+│   │   ├── routes.py             # HTTP routes for the book index
+│   │   └── trial_scope.py        # Separate shared books from each trial's own books
+│   ├── deploy.py                 # Public deployment entry point
+│   ├── guardrails.py             # Input limits and abuse checks for trial mode
+│   ├── judge.py                  # Private judge login
+│   ├── main.py                   # HTTP app connecting the page and services
+│   ├── pricing.py                # Sarvam pricing and cost estimates in rupees
+│   ├── sarvam_client.py          # Shared Sarvam API client
+│   ├── services                  # Reading flows: situation, explanation and translation
+│   │   ├── dictate.py            # Transcribe dictated audio for परिस्थिति
+│   │   ├── example.py            # Create an optional real-life example
+│   │   ├── explain.py            # व्याख्या: explain a supplied passage
+│   │   ├── explain_routes.py     # HTTP routes for explanations and examples
+│   │   ├── image_text.py         # Read text from a page image or one-page PDF
+│   │   ├── language.py           # Language codes and names
+│   │   ├── routes.py             # HTTP routes for dictation and परिस्थिति
+│   │   ├── situation.py          # परिस्थिति: answer from indexed books with citations
+│   │   ├── speech.py             # Read translations aloud
+│   │   ├── speech_routes.py      # HTTP route for translation audio
+│   │   ├── translate.py          # अनुवाद: translate a supplied passage
+│   │   └── translate_routes.py   # HTTP route for translation
+│   ├── settings.py               # Process settings and environment configuration
+│   ├── static                    # Frontend files
+│   │   ├── book-bg.webp          # Open-book background for the book-themed interface
+│   │   └── index.html            # Web interface for the book index and reading flows
+│   ├── telemetry.py              # Record Sarvam API token usage and cost
+│   └── trial.py                  # Public trial mode with usage limits
+├── deployment                    # Data for the public deployment
+│   └── bookbank.sqlite.gz.enc    # Compressed, encrypted book index restored at startup
+├── docs                          # Architecture, deployment and implementation documentation
+│   ├── architecture.md           # How the components fit together
+│   ├── deployment.md             # Public deployment guide
+│   ├── ingest-corpus.md          # How the initial book corpus was indexed
+│   ├── roadmap.md                # Five-phase build plan and schedule
+│   ├── telemetry.md              # Sarvam token and cost telemetry
+│   └── trial-mode.md             # Public trial mode and its safeguards
+├── requirements.txt              # Pinned Python dependencies
+├── scripts                       # Maintenance scripts
+│   └── fetch_usage_logs.py       # Fetch and summarize token and cost logs
+└── tests                         # Tests for the app, book index, access modes and telemetry
+```
 
 ## Project description
 
